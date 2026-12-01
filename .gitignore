@@ -1,0 +1,21 @@
+# Private playlist extraction helper (never commit - contains no URL but is a local-only tool)
+extract_playlist_info.py
+playlist_categories_languages.csv
+ipvio_backup.json
+
+# Android
+*.apk
+*.aab
+build/
+.gradle/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+
+# Local secrets (CLAUDE.md section 10): API keys, OAuth client IDs, signing keys
+secrets.properties
+keystore.properties
+*.jks
+*.keystore
