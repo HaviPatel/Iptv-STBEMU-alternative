@@ -70,6 +70,9 @@ fun axs(v: Number): TextUnit = spx(v.toFloat() * (Design.WIDTH / 1920f))
 /** Serif for the big titles (Playfair Display, SIL OFL, licenses/OFL_PlayfairDisplay.txt). */
 val Playfair: FontFamily by lazy { FontFamily(Font(R.font.playfair_bold, FontWeight.Bold)) }
 
+/** Tall display face for series titles (Bebas Neue, SIL OFL, licenses/OFL_BebasNeue.txt). */
+val Bebas: FontFamily by lazy { FontFamily(Font(R.font.bebas_neue, FontWeight.Normal)) }
+
 val ApBg = Color(0xFF07090D)
 private val ApWarm = Color(0xFFF2B46D)
 private val ApStar = Color(0xFFF5C518)

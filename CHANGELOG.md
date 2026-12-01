@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Home (Apple-style): recommendations use the app's own rules: same language as the watched title, shared genres, no kids' titles for grown-up ones, at most two titles of one franchise. TMDB "similar" only adds a bonus. Not device tested yet
+- Movies: copies of one movie across categories and dubs are shown as one entry in the profile's language. Language detection knows Tamil, Telugu, Malayalam, Kannada, Punjabi, Urdu, Bengali, Marathi and Gujarati, and a dub category counts as the language named before "DUB". Not device tested yet
+- Movie page (Apple-style): new page with Play or Resume, a language choice across all copies (remembered per movie), trailer, My list, cast and "More like this" (B-031). Not device tested yet
+- Series page (Apple-style): new page with season pills, episode cards with picture and progress, "Resume S E", language choice, cast; the classic page stays when "Apple-style home" is off (B-032). Bundles the Bebas Neue font (SIL OFL). Not device tested yet
 
 ## 1.5.3 (versionCode 19)
 - Translations: the texts added after 1.5.2 (editing playlists on the phone, download location and moving the downloads, the year filter, the Stalker fields) only repeated the English text in every language except German and English; they now have real translations in all other languages (Turkish, Bosnian, Croatian, Serbian, Spanish, French, Italian, Dutch, Arabic, Polish, Chinese, Portuguese). Two texts had no row at all and showed German in every language (the "file is missing" label of a download and the instruction on the phone-edit screen). "Device ID 2 (optional)" showed English since the Stalker edit window was added because a draft row replaced its translations; the draft row is removed. Drafts, not checked by a native speaker

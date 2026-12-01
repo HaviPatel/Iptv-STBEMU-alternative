@@ -252,3 +252,20 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Marker: `fun traktFailure(` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Test steps: see `docs/tasks/T-090-trakt-sign-in-robustness.md`.
 - Status: not device tested.
+
+### B-031 Apple-style movie page: one entry per movie, language choice across copies
+
+- Expected: with "Apple-style home" on, a movie opens the new page. Play starts the copy in the chosen language (remembered per movie, otherwise the profile's languages, otherwise the first copy). The language button lists every copy found (also after a quiet provider search for the title). Resume continues whichever copy was watched.
+- Marker: `if (General.appleHome && d.kind == Kind.MOVIE) AppleMovie(` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `val opt = LangVersionsLogic.choose(options, chosen, prefs)` in `app/src/main/java/com/ipvio/stream/AppleDetail.kt`
+- Test steps: open a movie that exists in Hindi and as a Hindi dub in another category: one language button, both listed. Pick one, Back, open again: the same language is selected. Play, stop halfway, open again: "Resume" is shown. Turn "Apple-style home" off: the classic page opens.
+- Status: not device tested.
+
+### B-032 Apple-style series page: seasons, episodes with progress, resume
+
+- Expected: with "Apple-style home" on, a series opens the new page (placeholder series load their episodes first, with "Try again" on an error). Moving onto a season pill shows its episodes. Episodes show their picture, name and progress; holding OK on an episode marks it watched or not watched. "Resume S E" continues the last episode; a half-watched episode resumes where it stopped. Back from the player opens the season that played last.
+- Marker: `else if (General.appleHome && d.kind == Kind.SERIES) AppleSeries(` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `val retSE = remember(item.id, retVer) { DetailReturn.take(item.id)` in `app/src/main/java/com/ipvio/stream/AppleSeries.kt`
+- Test steps: open a Stalker series: "Loading episodes…", then the page. Move across the season pills: episodes change. Play S2 E3, Back: season 2 is shown. Hold OK on an episode: "Watched" appears. Open the series again: "Resume S2 E3".
+- Status: not device tested.
+

@@ -130,9 +130,9 @@ internal fun AppleMovie(
                                     val t = WatchStore.target(ctx, resumeItem, resume)
                                     onPlay(resumeItem, t.first, t.second, resume.pos)
                                 }
-                                ApButton("From the start", primary = false) { onPlay(playItem, item.title, playItem.url, 0L) }
+                                ApButton("From the start", primary = false) { onPlay(playItem, item.title, DownloadStore.localUrlFor(ctx, playItem) ?: playItem.url, 0L) }
                             } else {
-                                ApButton("Play", primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(playFocus)) { onPlay(playItem, item.title, playItem.url, 0L) }
+                                ApButton("Play", primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(playFocus)) { onPlay(playItem, item.title, DownloadStore.localUrlFor(ctx, playItem) ?: playItem.url, 0L) }
                             }
                             if (options.size > 1) ApButton((opt?.let { LangVersionsLogic.langName(it.lang) } ?: "Language") + "  ▾", primary = false) { langOpen = !langOpen }
                             if (TrailerLogic.validKey(m?.trailerKey)) ApButton("Trailer", primary = false) { openTrailer(ctx, m?.trailerKey, item.title) }
@@ -230,7 +230,7 @@ internal fun ApChip(text: String, selected: Boolean, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun ApPerson(p: Person, onClick: () -> Unit) {
+internal fun ApPerson(p: Person, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Column(Modifier.width(ax(140)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(10))) {
         Box(
