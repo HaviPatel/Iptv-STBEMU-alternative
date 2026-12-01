@@ -86,7 +86,10 @@ object LangTagLogic {
         "PERSIAN" to "fa", "IRAN" to "fa", "AFGHAN" to "fa",
         "UKRAINE" to "uk", "BULGARIA" to "bg", "HUNGARY" to "hu",
         "SWEDEN" to "sv", "DENMARK" to "da", "NORWAY" to "nb", "FINLAND" to "fi",
-        "PAKISTAN" to "ur", "VIETNAM" to "vi", "THAILAND" to "th", "PHILIPPINES" to "tl"
+        "PAKISTAN" to "ur", "VIETNAM" to "vi", "THAILAND" to "th", "PHILIPPINES" to "tl",
+        // Indian languages and others used by South Asian providers ("TAMIL MOVIES 4K", "HINDI DUB | SOUTH MOVIES")
+        "TAMIL" to "ta", "TELUGU" to "te", "MALAYALAM" to "ml", "KANNADA" to "kn", "PUNJABI" to "pa", "URDU" to "ur",
+        "BENGALI" to "bn", "BANGLA" to "bn", "MARATHI" to "mr", "GUJARATI" to "gu", "FILIPINO" to "tl"
     )
 
     /** Display names in the respective language itself, so everyone recognizes their language immediately. */
@@ -97,7 +100,8 @@ object LangTagLogic {
         "yu" to "Ex-YU / Balkan", "el" to "Ελληνικά", "ro" to "Română", "hu" to "Magyar", "cs" to "Čeština",
         "sv" to "Svenska", "da" to "Dansk", "nb" to "Norsk", "fi" to "Suomi", "fa" to "فارسی", "ku" to "Kurdî",
         "he" to "עברית", "uk" to "Українська", "bg" to "Български", "ur" to "اردو", "vi" to "Tiếng Việt",
-        "th" to "ไทย", "tl" to "Filipino", ADULT to "18+"
+        "th" to "ไทย", "tl" to "Filipino", "ta" to "தமிழ்", "te" to "తెలుగు", "ml" to "മലയാളം", "kn" to "ಕನ್ನಡ",
+        "pa" to "ਪੰਜਾਬੀ", "bn" to "বাংলা", "mr" to "मराठी", "gu" to "ગુજરાતી", ADULT to "18+"
     )
 
     fun name(code: String): String = NAMES[code] ?: code.uppercase()
@@ -109,6 +113,9 @@ object LangTagLogic {
         if (text.isBlank()) return null
         val t = text.uppercase().split(SPLIT).filter { it.isNotEmpty() }
         if (t.isEmpty()) return null
+        // A dub is in the language named right before "DUB" ("ENGLISH HINDI DUB" = Hindi, "HINDI DUB | SOUTH MOVIES" = Hindi)
+        val dubAt = t.indexOfFirst { it == "DUB" || it == "DUBBED" || it == "DUBB" }
+        if (dubAt > 0) (WORDS[t[dubAt - 1]] ?: CODES[t[dubAt - 1]])?.let { return it }
         for (w in t.take(2)) CODES[w]?.let { return it }
         if (t.size > 1) CODES[t.last()]?.let { return it }
         for (w in t) WORDS[w]?.let { return it }

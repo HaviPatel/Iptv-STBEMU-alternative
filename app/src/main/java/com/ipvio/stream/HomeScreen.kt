@@ -319,21 +319,8 @@ fun HomeScreen(
     val because by produceState(becauseHit?.row, becauseIds, byId.size) {
         if (becauseHit != null) { value = becauseHit.row; return@produceState }
         if (becauseSrcs.isEmpty()) return@produceState
-        val seen = History.ids.toSet()
-        var label: Item? = null
-        val found = LinkedHashMap<String, Item>()
-        for (src in becauseSrcs) {
-            val m = MetaRepo.extended(ctx, src) ?: continue
-            if (m.tmdbId <= 0) continue
-            val c = CreditsRepo.credits(ctx, m) ?: continue
-            val l = withContext(Dispatchers.Default) {
-                homeSafe(LibMatch.matches(PlaylistStore.channels, c.similar, 40).filter { it.id != src.id && it.id !in seen && it.kind != Kind.LIVE }, noAdult)
-            }
-            if (l.isNotEmpty() && label == null) label = src
-            for (x in l) found.putIfAbsent(x.id, x)
-        }
-        val src = label
-        if (src != null && BecauseLogic.show(found.size)) value = src to found.values.take(20)
+        // Own rules (Reco.similar): same language, shared genres, no cartoons for grown-up titles; TMDB's list is only a bonus
+        value = Reco.because(ctx, PlaylistStore.channels, becauseSrcs)?.let { (s, l) -> s to homeSafe(l, noAdult) }?.takeIf { BecauseLogic.show(it.second.size) }
         HomeLookCache.because = HomeLookCache.Because(becauseIds, byId, value)
     }
 
@@ -711,7 +698,10 @@ fun HomeScreen(
                     }
                 }
                 tab == 0 && apple -> {
-                    val heroes = ready.toList().ifEmpty { picks.take(6) }
+                    val langs = remember(all.size, History.ids.size) { LangPref.get(ctx, all) }
+                    val vIdx by produceState<Map<String, List<Item>>?>(null, all) { value = withContext(Dispatchers.Default) { VersionIndex.get(all) } }
+                    fun pc(l: List<Item>): List<Item> { val ix = vIdx ?: return l; return if (langs.isEmpty()) LangVersionsLogic.preferCopies(l, ix, emptyList()) else LangVersionsLogic.preferCopies(l, ix, langs) }
+                    val heroes = pc(ready.toList().ifEmpty { picks.take(6) })
                     val becauseSrc = because?.first
                     val becauseIds = remember(because) { because?.second?.map { it.id }?.toHashSet() ?: emptySet<String>() }
                     val trendIds = remember(trendItems) { trendItems.map { it.id }.toHashSet() }
@@ -724,12 +714,12 @@ fun HomeScreen(
                         } },
                         resume = resumeList,
                         rows = listOf(
-                            ApRow("picks", "Top picks for you", picks, wide = true),
-                            ApRow("because", becauseSrc?.let { "Because you watched " + it.title } ?: "", because?.second ?: emptyList()),
-                            ApRow("trend", "Trending in your library", trendTop),
-                            ApRow("newall", "New this week", newAll),
-                            ApRow("topm", "Top rated movies", topM.take(30)),
-                            ApRow("tops", "Top rated series", topS.take(30)),
+                            ApRow("picks", "Top picks for you", pc(picks), wide = true),
+                            ApRow("because", becauseSrc?.let { "Because you watched " + it.title } ?: "", pc(because?.second ?: emptyList())),
+                            ApRow("trend", "Trending in your library", pc(trendTop)),
+                            ApRow("newall", "New this week", pc(newAll)),
+                            ApRow("topm", "Top rated movies", pc(topM.take(30))),
+                            ApRow("tops", "Top rated series", pc(topS.take(30))),
                             ApRow("wl", "My list", wlVod),
                             ApRow("hist", "Recently watched", histTop.filter { it.kind != Kind.LIVE })
                         ),

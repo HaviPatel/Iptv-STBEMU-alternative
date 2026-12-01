@@ -38,6 +38,36 @@ object ProviderSearch {
     }
 }
 
+/**
+ * Preferred movie languages of the current profile: set by hand (Settings), otherwise learned from what was watched
+ * (most watched language first). Used for the language choice on the movie page and for the copies shown in rows.
+ */
+object LangPref {
+    private fun prefs(c: Context) = Profiles.sp(c, "ipvio_langpref")
+
+    fun saved(c: Context): List<String> = prefs(c).getString("movie", "").orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    fun set(c: Context, langs: List<String>) { prefs(c).edit().putString("movie", langs.joinToString(",")).apply() }
+
+    /** Saved languages, else the languages of the watched titles in [all] (most watched first). */
+    fun get(c: Context, all: List<Item>): List<String> {
+        saved(c).takeIf { it.isNotEmpty() }?.let { return it }
+        val want = History.ids.toList().take(60).toHashSet()
+        if (want.isEmpty()) return emptyList()
+        return LangVersionsLogic.learnedPrefs(all.filter { it.id in want && it.kind != Kind.LIVE }.map { it.lang })
+    }
+}
+
+/** Copies by cleaned title for one playlist (built once, off the main thread). */
+object VersionIndex {
+    @Volatile private var cache: Pair<List<Item>, Map<String, List<Item>>>? = null
+    fun get(all: List<Item>): Map<String, List<Item>> {
+        cache?.let { if (it.first === all) return it.second }
+        val m = LangVersionsLogic.index(all)
+        cache = all to m
+        return m
+    }
+}
+
 object Reco {
     const val LIMIT = 20
     private const val MAX_SEARCHES = 12
@@ -97,10 +127,57 @@ object Reco {
                     add(i)
                 }
             }
-            val items = out.values.take(LIMIT)
+            // Languages the profile watches (dubbed copies count as their language); without any, everything
+            val langs = LangPref.get(ctx, all)
+            val kidsOk = hist.any { RecoLogic.isKids(MetaRepo.cached(it)?.genreIds.orEmpty(), it.group, it.title) }
+            val pool = out.values.filter { kidsOk || !RecoLogic.isKids(MetaRepo.cached(it)?.genreIds.orEmpty(), it.group, it.title) }
+            val inLang = if (langs.isEmpty()) pool else LangVersionsLogic.preferCopies(pool, VersionIndex.get(all), langs).filter { it.lang in langs }
+            val items = (if (inLang.size >= 8) inLang else pool).take(LIMIT)
             last = Result(sig, System.currentTimeMillis(), items)
             items
         }
+    }
+
+    private fun simOf(i: Item, m: Meta?): RecoLogic.Sim = RecoLogic.Sim(
+        key = keyOf(i), lang = i.lang, group = i.group, genres = m?.genreIds.orEmpty(),
+        year = m?.year?.take(4)?.toIntOrNull() ?: i.year, rating = m?.score(), votes = m?.votes ?: 0,
+        tmdb = if (i.tmdb > 0) i.tmdb else (m?.tmdbId ?: 0),
+        kids = RecoLogic.isKids(m?.genreIds.orEmpty(), i.group, i.title), franchise = RecoLogic.franchise(LangVersionsLogic.searchName(i.title))
+    )
+
+    /**
+     * Own "More like this" for [item]: loaded titles of the same language and genres ([RecoLogic.similarTo]); TMDB's
+     * similar list only adds a bonus, it no longer decides on its own. Each title once.
+     */
+    suspend fun similar(ctx: Context, item: Item, all: List<Item>, limit: Int = 20): List<Item> {
+        val m = MetaRepo.extended(ctx, item)
+        val simIds = m?.takeIf { it.tmdbId > 0 }?.let { CreditsRepo.credits(ctx, it) }?.similar?.map { it.tmdbId }?.toHashSet() ?: emptySet<Int>()
+        val seen = HashSet(History.ids.toList())
+        return withContext(Dispatchers.Default) {
+            val nowYear = Calendar.getInstance().get(Calendar.YEAR)
+            val src = simOf(item, m)
+            val srcKey = LangVersionsLogic.titleKey(item.title)
+            val byKey = HashMap<String, Item>()
+            val cands = ArrayList<RecoLogic.Sim>()
+            for (i in all) {
+                if (i.kind == Kind.LIVE || i.id == item.id || i.id in seen) continue
+                if (LangVersionsLogic.titleKey(i.title) == srcKey) continue
+                val s = simOf(i, MetaRepo.cached(i))
+                if (byKey.containsKey(s.key)) continue
+                byKey[s.key] = i
+                cands.add(s)
+            }
+            RecoLogic.similarTo(src, cands, simIds, nowYear, limit).mapNotNull { byKey[it.key] }
+        }
+    }
+
+    /** Own "Because you watched": the first of [srcs] (recently watched) with at least 2 similar titles. */
+    suspend fun because(ctx: Context, all: List<Item>, srcs: List<Item>): Pair<Item, List<Item>>? {
+        for (src in srcs) {
+            val l = similar(ctx, src, all)
+            if (BecauseLogic.show(l.size)) return src to l
+        }
+        return null
     }
 
     /** One entry per title: the TMDB id when known, otherwise kind, cleaned name and year. */

@@ -85,6 +85,60 @@ object RecoLogic {
             .toList()
     }
 
+    /**
+     * A title for "Because you watched" / "More like this". [lang] = provider language ("?" unknown), [group] = provider
+     * category, [kids] = animation/family/kids content, [franchise] = first words of the cleaned title.
+     */
+    data class Sim(
+        val key: String, val lang: String, val group: String, val genres: List<Int>, val year: Int?,
+        val rating: Double?, val votes: Int, val tmdb: Int, val kids: Boolean, val franchise: String
+    )
+
+    private val KIDS_GENRES = setOf(16, 10751, 10762)
+    private val KIDS_WORDS = Regex("""(?i)\b(kids?|children|cartoons?|animation|anime|junior|family)\b""")
+
+    /** Kids/animation content: by TMDB genres, else by words in the category or title. */
+    fun isKids(genres: List<Int>, group: String, title: String): Boolean =
+        genres.any { it in KIDS_GENRES } || KIDS_WORDS.containsMatchIn(group) || KIDS_WORDS.containsMatchIn(title)
+
+    /** First two words of a title (letters and digits), to keep one franchise from filling a row. */
+    fun franchise(title: String): String =
+        title.lowercase().replace(Regex("""[^\p{L}0-9 ]"""), " ").split(' ').filter { it.isNotBlank() }.take(2).joinToString(" ")
+
+    /**
+     * Titles like [src], best first. Rules: same language when [src]'s language is known; no kids titles for a grown-up
+     * title; at least one shared genre when both genres are known; at most 2 of one franchise. Score: shared genres,
+     * same provider category, close year, quality, and a bonus when TMDB lists it as similar ([similarTmdb]).
+     */
+    fun similarTo(src: Sim, cands: List<Sim>, similarTmdb: Set<Int>, nowYear: Int, limit: Int): List<Sim> {
+        val perFranchise = HashMap<String, Int>()
+        val srcFr = src.franchise
+        return cands.asSequence()
+            .filter { it.key != src.key }
+            .filter { src.lang == LangTagLogic.UNKNOWN || it.lang == src.lang }
+            .filter { src.kids || !it.kids }
+            .filter { src.genres.isEmpty() || it.genres.isEmpty() || it.genres.any { g -> g in src.genres } }
+            .map { c ->
+                val inter = c.genres.count { it in src.genres }.toDouble()
+                val union = (c.genres + src.genres).distinct().size.coerceAtLeast(1)
+                val genre = if (src.genres.isEmpty() || c.genres.isEmpty()) 0.25 else inter / union
+                val sameGroup = if (c.group.isNotBlank() && c.group == src.group) 1.0 else 0.0
+                val years = if (c.year != null && src.year != null) (1.0 - kotlin.math.abs(c.year - src.year) / 15.0).coerceIn(0.0, 1.0) else 0.4
+                val tm = if (c.tmdb > 0 && c.tmdb in similarTmdb) 1.0 else 0.0
+                c to (0.40 * genre + 0.12 * sameGroup + 0.13 * years + 0.15 * quality(c.rating, c.votes) + 0.05 * recency(c.year, nowYear) + 0.25 * tm)
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .filter { c ->
+                val f = c.franchise
+                if (f.isEmpty()) true
+                else if (f == srcFr) (perFranchise.merge(f, 1, Int::plus) ?: 1) <= 1
+                else (perFranchise.merge(f, 1, Int::plus) ?: 1) <= 2
+            }
+            .take(limit)
+            .toList()
+    }
+
     /** Lists taken in turns (a, b, c, a, b, c …), so each source gets places near the top. */
     fun <T> interleave(lists: List<List<T>>): List<T> {
         val out = ArrayList<T>()

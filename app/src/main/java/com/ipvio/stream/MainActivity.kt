@@ -573,7 +573,11 @@ private fun AppContent() {
             // Round 17: every screen fades in softly (screenEnter); the player deliberately without an effect
             personTop != null -> key(personTop.id) { Box(Modifier.fillMaxSize().screenEnter()) { PersonScreen(personTop, all, onOpen = { pushTop(it) }, onBack = { popTop() }) } }
             d != null -> key(d.id) { Box(Modifier.fillMaxSize().screenEnter()) {
-                DetailScreen(
+                // Apple-style movie page (language choice across copies); series keep the classic page for now
+                if (General.appleHome && d.kind == Kind.MOVIE) AppleMovie(
+                    d, all, onPlay = { i, t, url, pos -> start(i, t, url, pos) },
+                    onPerson = { pushTop(it) }, onOpenItem = { pushTop(it) }, onBack = { popTop() }
+                ) else DetailScreen(
                     d, all, onPlay = { url, t, pos -> start(d, t, url, pos) },
                     onPerson = { pushTop(it) }, onOpenItem = { pushTop(it) }, onBack = { popTop() }
                 )
