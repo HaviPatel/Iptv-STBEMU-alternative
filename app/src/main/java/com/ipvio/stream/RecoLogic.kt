@@ -1,5 +1,16 @@
 package com.ipvio.stream
 
+/** Search on the provider: keep only titles that contain every word of the query (a portal may ignore the search). */
+object ProviderSearchLogic {
+    fun words(q: String): List<String> = q.lowercase().split(Regex("\\s+")).map { LibMatch.norm(it) }.filter { it.isNotEmpty() }
+    fun matches(title: String, q: String): Boolean {
+        val w = words(q)
+        if (w.isEmpty()) return false
+        val t = LibMatch.norm(title)
+        return w.all { t.contains(it) }
+    }
+}
+
 /**
  * Rules of the "Top picks for you" recommendations (Apple-style home), without Android, testable.
  *

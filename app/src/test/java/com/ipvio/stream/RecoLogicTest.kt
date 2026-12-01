@@ -40,3 +40,12 @@ class RecoLogicTest {
         assertEquals(listOf(1, 10, 2, 20, 3), RecoLogic.interleave(listOf(listOf(1, 2, 3), listOf(10, 20))))
     }
 }
+
+class ProviderSearchLogicTest {
+    @Test fun allWordsMustBeInTheTitle() {
+        assertTrue(ProviderSearchLogic.matches("Drishyam 2 (2022) 4K", "drishyam"))
+        assertTrue(ProviderSearchLogic.matches("DRISHYAM: THE CONCLUSION", "Drishyam conclusion"))
+        assertTrue(!ProviderSearchLogic.matches("Iron Coast", "drishyam"))
+        assertTrue(!ProviderSearchLogic.matches("Anything", "  "))
+    }
+}

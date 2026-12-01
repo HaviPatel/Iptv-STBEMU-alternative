@@ -334,29 +334,48 @@ object StalkerApi {
         return Chunk(sb.toString(), cur, r.ok && !r.more, r.ok)
     }
 
-    /** Movie category names per source, for titles found by [searchVod] (kept for the running session). */
-    private val vodCatNames = HashMap<Int, Map<String, String>>()
+    /** Category names per source and list type ("vod", "series"), for titles found by [searchVod] (kept for the session). */
+    private val searchCatNames = HashMap<String, Map<String, String>>()
+    private const val SEARCH_PAGES = 3
+
+    private fun searchCats(s: Session, type: String): Map<String, String> {
+        val k = s.src.key.toString() + "|" + type
+        synchronized(searchCatNames) { searchCatNames[k] }?.let { return it }
+        val m = categories(s, type, "get_categories")
+        synchronized(searchCatNames) { searchCatNames[k] = m }
+        return m
+    }
 
     /**
-     * Apple-style home: look a title up on the portal by name (Ministra "search" on get_ordered_list, first page only).
-     * Returns M3U lines in the same form as the normal list, with each title in its own provider category, so the
-     * recommendations can fetch exactly the titles they want instead of the whole catalogue. Empty when nothing came
-     * back. A portal that ignores the search sends unrelated titles: the caller keeps only an exact name match.
+     * Look titles up on the portal by name (Ministra "search" on get_ordered_list), movies and series, up to
+     * [SEARCH_PAGES] pages each. Used by the search screen and the Apple-style recommendations, so titles that are
+     * not loaded yet can be found and played without loading the whole catalogue. Returns M3U lines in the same form
+     * as the normal list, each title in its own provider category. A portal that ignores the search sends unrelated
+     * titles: callers keep only titles that match the query.
      */
     fun searchVod(src: StalkerLogic.Source, query: String): String {
         val q = query.trim()
         if (q.length < 2) return ""
         val s = runCatching { login(src) }.getOrNull() ?: return ""
-        val cats = synchronized(vodCatNames) { vodCatNames[src.key] }
-            ?: categories(s, "vod", "get_categories").also { m -> if (m.isNotEmpty()) synchronized(vodCatNames) { vodCatNames[src.key] = m } }
-        val o = js(src, StalkerLogic.api(s.endpoint, "vod", "get_ordered_list", "&search=${enc(q)}&p=1&sortby=added"), s.token) as? JSONObject ?: return ""
-        val a = o.optJSONArray("data") ?: return ""
         val sb = StringBuilder()
         val em = Emitter(src) { sb.append(it).append('\n') }
-        for (i in 0 until a.length()) {
-            val x = a.optJSONObject(i) ?: continue
-            val cid = x.opt("category_id")?.toString().orEmpty()
-            em.video(x, "vod", cid, cats[cid] ?: "Movies")
+        for (type in listOf("vod", "series")) {
+            val cats = searchCats(s, type)
+            if (type == "series" && cats.isEmpty()) continue
+            for (page in 1..SEARCH_PAGES) {
+                val o = js(src, StalkerLogic.api(s.endpoint, type, "get_ordered_list", "&search=${enc(q)}&p=$page&sortby=added"), s.token) as? JSONObject ?: break
+                val a = o.optJSONArray("data") ?: break
+                if (a.length() == 0) break
+                for (i in 0 until a.length()) {
+                    val x = a.optJSONObject(i) ?: continue
+                    val cid = x.opt("category_id")?.toString().orEmpty()
+                    em.video(x, type, cid, cats[cid] ?: if (type == "series") "Series" else "Movies")
+                }
+                val total = o.optInt("total_items", 0)
+                val per = o.optInt("max_page_items", a.length()).coerceAtLeast(1)
+                if (total <= page * per) break
+                Thread.sleep(PAGE_PAUSE_MS)
+            }
         }
         return sb.toString()
     }

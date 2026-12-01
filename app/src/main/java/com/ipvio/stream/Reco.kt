@@ -17,6 +17,27 @@ import java.util.Calendar
  * fetched instead of the whole catalogue. The rest of the row is filled with the best loaded titles for the same taste,
  * and without any title info with the newest titles. A result is kept for [KEEP_MS] or until the history changes.
  */
+/**
+ * Search screen: also ask the provider (Stalker portal) for the typed name, so titles that are not loaded yet show up.
+ * Matching titles are added to the playlist (they then appear in the normal results and play like any other title).
+ * Each query is asked once per playlist and session.
+ */
+object ProviderSearch {
+    private val done = HashSet<String>()
+
+    /** Blocking; call off the main thread. Returns the titles that were new to the playlist. */
+    fun run(ctx: Context, u: String, src: StalkerLogic.Source, q: String): List<Item> {
+        val key = u + "|" + LibMatch.norm(q)
+        synchronized(done) { if (!done.add(key)) return emptyList() }
+        val m3u = runCatching { StalkerApi.searchVod(src, q) }.getOrDefault("")
+        if (m3u.isBlank()) return emptyList()
+        val found = runCatching { M3uParser.parse("#EXTM3U\n$m3u") }.getOrDefault(emptyList())
+            .filter { ProviderSearchLogic.matches(it.title, q) }
+        if (found.isEmpty()) return emptyList()
+        return runCatching { PlaylistStore.appendItems(ctx, u, found) }.getOrDefault(emptyList())
+    }
+}
+
 object Reco {
     const val LIMIT = 20
     private const val MAX_SEARCHES = 12

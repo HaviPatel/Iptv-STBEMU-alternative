@@ -218,6 +218,17 @@ fun SearchScreen(
             idx.find(q).let { (m, s, l) -> Triple(PlaylistLogic.firstPerKey(m) { it.mk + "|" + it.lang }, s, l) }
         }
     }
+    // Provider search (Stalker portals): after a typing pause the portal is asked for the name too; titles that were not
+    // loaded yet are added to the playlist, so they appear in the results below and play like any other title
+    var portalBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(q) {
+        if (q.length < 3) return@LaunchedEffect
+        val u = PlaylistStore.shownUrl ?: return@LaunchedEffect
+        val src = StalkerLogic.parse(u) ?: return@LaunchedEffect
+        delay(600)
+        portalBusy = true
+        try { withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, q) } } finally { portalBusy = false }
+    }
     val searching = q.length >= 2 && found.first != q
     val (rm0, rs0, rl0) = if (q.length < 2 || searching) none else found.second
     val fl = SearchState.filter
@@ -470,6 +481,9 @@ fun SearchScreen(
                     }
                 } else {
                     val openS: (Item) -> Unit = { i -> AppSettings.addSearch(ctx, q); onOpen(i) }
+                    if (portalBusy) item(key = "portal") {
+                        Text(raw = true, text = "Searching your provider for more titles…", color = Muted, fontSize = skf(18), modifier = Modifier.padding(horizontal = sk(64), vertical = sk(10)))
+                    }
                     if (searching) item {
                         Text("Suche …", color = Muted, fontSize = skf(20), modifier = Modifier.padding(horizontal = sk(64), vertical = sk(32)))
                     } else if (selectedEmpty) {
