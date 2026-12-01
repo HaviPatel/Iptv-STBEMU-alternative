@@ -269,3 +269,10 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open a Stalker series: "Loading episodes…", then the page. Move across the season pills: episodes change. Play S2 E3, Back: season 2 is shown. Hold OK on an episode: "Watched" appears. Open the series again: "Resume S2 E3".
 - Status: not device tested.
 
+### B-033 Apple-style player controls for movies and episodes
+
+- Expected: with "Apple-style home" on, the controls of a movie or episode show Back and the title at the top, the timeline with elapsed and remaining time, "Ends at", -10 / play-pause / +10 in the middle (previous and next episode around them for series), and "Audio and subtitles", "Episodes" and the settings button on the right. Every button does what the classic one did; Up from the buttons goes to the timeline, Down hides the controls. Live TV and archive playback keep the classic controls.
+- Marker: `val appleVod = General.appleHome && !cur.live && cur.archive == null` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps: play a movie, press OK: the new controls show, focus on play/pause. Left/Right on the timeline seeks; Down from the timeline goes to the buttons. "Audio and subtitles" opens the tracks menu. In a series, next episode plays the next one. Live TV: the classic controls.
+- Status: not device tested.
+

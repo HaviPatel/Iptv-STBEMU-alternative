@@ -1392,8 +1392,25 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0x85000000), 1f to PT.ScrimBottom))
                 )
 
+                // Apple style (prototype Player.dc.html) for movies and episodes; live and archive keep the classic bar
+                val appleVod = General.appleHome && !cur.live && cur.archive == null
+                if (appleVod) {
+                    ApBackPill(Modifier.align(Alignment.TopStart).padding(start = PT.MarginX, top = PT.MarginY)) { handleBack() }
+                    val baseTitle = if (cur.season > 0 && cur.episode > 0) cur.title.substringBeforeLast(" S" + cur.season + "E" + cur.episode) else cur.title
+                    Column(
+                        Modifier.align(Alignment.TopEnd).padding(end = PT.MarginX, top = PT.MarginY).widthIn(max = ax(1100)),
+                        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(ax(4))
+                    ) {
+                        Text(raw = true, text = baseTitle, color = Color.White, fontSize = axs(30), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val sub = listOfNotNull(
+                            if (cur.season > 0 && cur.episode > 0) "S" + cur.season + " E" + cur.episode + (epName?.let { " · $it" } ?: "") else null,
+                            badges.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                        ).joinToString("  ·  ")
+                        if (sub.isNotBlank()) Text(raw = true, text = sub, color = Color(0xB3FFFFFF), fontSize = axs(19), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 // Title (top left) – for live the info block at the bottom takes over
-                if (!cur.live) {
+                if (!cur.live && !appleVod) {
                     val baseTitle = if (cur.season > 0 && cur.episode > 0) cur.title.substringBeforeLast(" S" + cur.season + "E" + cur.episode) else cur.title
                     Column(
                         Modifier.align(Alignment.TopStart).padding(start = PT.MarginX, top = PT.MarginY, end = 360.dp),
@@ -1418,7 +1435,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 }
 
                 // Badges top right
-                Row(
+                if (!appleVod) Row(
                     Modifier.align(Alignment.TopEnd).padding(end = PT.MarginX, top = PT.MarginY),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1554,6 +1571,52 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         ) {
                             Text(ctrlLabel, color = Muted, fontSize = 14.sp, maxLines = 1)
                             Text("Links: Senderliste  ·  Rechts: TV-Guide  ·  Hoch und Runter wechseln den Sender", color = Muted, fontSize = 14.sp, maxLines = 1)
+                        }
+                    } else if (appleVod) {
+                        // Same actions and focus targets as the classic bar below, new look
+                        val stepS = (step / 1000).toString()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ax(22)), verticalAlignment = Alignment.CenterVertically) {
+                            Text(raw = true, text = fmtTime(posNow()), color = Color.White, fontSize = axs(22), style = TNUM, maxLines = 1)
+                            PSeekBar(
+                                Modifier.weight(1f).focusRequester(seekFocus),
+                                pos = posNow, dur = durNow, buffered = bufNow, segs = segsNow,
+                                scrubbing = { scrubTarget >= 0 },
+                                onFocus = { },
+                                onDown = { runCatching { firstFocus.requestFocus() } },
+                                onSeekKey = { stepSeek(it) },
+                                onRepeat = { repeatSeek(it) },
+                                onTouchSeek = { x, w ->
+                                    val t = TapSeekLogic.target(x, w, player.duration)
+                                    if (t >= 0) { player.seekTo(t); pos = t; scrubTarget = -1L; turbo = 0; ping() }
+                                }
+                            )
+                            Text(raw = true, text = "-" + fmtTime((durNow() - posNow()).coerceAtLeast(0L)), color = Color(0xB3FFFFFF), fontSize = axs(22), style = TNUM, maxLines = 1)
+                        }
+                        Spacer(Modifier.height(ax(26)))
+                        Box(
+                            Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+                                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { runCatching { seekFocus.requestFocus() }; true }
+                                else if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) { controls = false; true }
+                                else false
+                            }
+                        ) {
+                            if (AppSettings.showEndTime) {
+                                val remain = (durNow() - posNow()).coerceAtLeast(0L)
+                                Text(raw = true, text = "Ends at " + hhmm(endClockSec(System.currentTimeMillis(), remain, SPEEDS[speedIdx])), color = Color(0xB3FFFFFF), fontSize = axs(20), style = TNUM, maxLines = 1,
+                                    modifier = Modifier.align(Alignment.CenterStart))
+                            }
+                            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(ax(28)), verticalAlignment = Alignment.CenterVertically) {
+                                if (epList.size > 1) ApCtlRound(enabled = hasPrev, small = true, icon = PIcon.PrevEp) { if (hasPrev) playEpisode(epList[epIdx - 1]) }
+                                ApCtlRound(text = "-$stepS") { stepSeek(-1, fromBar = false) }
+                                ApCtlPlay(Modifier.focusRequester(playBtn), playing) { togglePlay() }
+                                ApCtlRound(text = "+$stepS") { stepSeek(1, fromBar = false) }
+                                if (epList.size > 1) ApCtlRound(enabled = hasNext, small = true, icon = PIcon.NextEp) { if (hasNext) playEpisode(epList[epIdx + 1]) }
+                            }
+                            Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(ax(14)), verticalAlignment = Alignment.CenterVertically) {
+                                ApCtlPill("Audio and subtitles", Modifier.focusRequester(btn.getValue(Panel.TRACKS))) { openPanel(Panel.TRACKS) }
+                                if (epList.size > 1) ApCtlPill("Episodes", Modifier.focusRequester(btn.getValue(Panel.EPISODES))) { openPanel(Panel.EPISODES) }
+                                ApCtlRound(Modifier.focusRequester(btn.getValue(Panel.MENU)), small = true, icon = PIcon.Settings) { openPanel(Panel.MENU) }
+                            }
                         }
                     } else {
                         val stepS = (step / 1000).toString()

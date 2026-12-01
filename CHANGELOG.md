@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Player (Apple-style): new controls for movies and episodes with the same actions; Live TV and archive keep the classic controls (B-033). Not device tested yet
 - Home (Apple-style): recommendations use the app's own rules: same language as the watched title, shared genres, no kids' titles for grown-up ones, at most two titles of one franchise. TMDB "similar" only adds a bonus. Not device tested yet
 - Movies: copies of one movie across categories and dubs are shown as one entry in the profile's language. Language detection knows Tamil, Telugu, Malayalam, Kannada, Punjabi, Urdu, Bengali, Marathi and Gujarati, and a dub category counts as the language named before "DUB". Not device tested yet
 - Movie page (Apple-style): new page with Play or Resume, a language choice across all copies (remembered per movie), trailer, My list, cast and "More like this" (B-031). Not device tested yet
