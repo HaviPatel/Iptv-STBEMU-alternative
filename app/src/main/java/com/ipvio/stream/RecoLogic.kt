@@ -1,0 +1,84 @@
+package com.ipvio.stream
+
+/**
+ * Rules of the "Top picks for you" recommendations (Apple-style home), without Android, testable.
+ *
+ * Taste = the genres of what was watched, recent titles weigh more. A candidate scores by how well its genres fit
+ * that taste, how good it is (rating, votes) and how new it is. Without any history the taste is empty and only
+ * quality and age count.
+ */
+object RecoLogic {
+    /** One title to rank: [genres] = TMDB genre ids, [rating] 0..10 or null, [year] or null. */
+    data class Cand(val key: String, val genres: List<Int>, val rating: Double?, val votes: Int, val year: Int?)
+
+    /** Genre weights from the watched titles' genre lists, most recent first (the first one counts most). */
+    fun genreWeights(history: List<List<Int>>): Map<Int, Double> {
+        val w = HashMap<Int, Double>()
+        history.forEachIndexed { i, gs ->
+            val f = 1.0 / (1.0 + 0.15 * i)
+            for (g in gs.distinct()) w[g] = (w[g] ?: 0.0) + f
+        }
+        return w
+    }
+
+    /** The [n] strongest genres of a taste, strongest first. */
+    fun topGenres(w: Map<Int, Double>, n: Int): List<Int> =
+        w.entries.sortedWith(compareByDescending<Map.Entry<Int, Double>> { it.value }.thenBy { it.key }).take(n).map { it.key }
+
+    /** How well [genres] fit the taste, 0..1 (share of the taste's weight the title's genres cover). */
+    fun affinity(genres: List<Int>, w: Map<Int, Double>): Double {
+        if (w.isEmpty() || genres.isEmpty()) return 0.0
+        val total = w.values.sum()
+        if (total <= 0.0) return 0.0
+        val top = w.values.maxOrNull() ?: return 0.0
+        // Best single genre match counts most, further matches add a little
+        val hits = genres.distinct().mapNotNull { w[it] }.sortedDescending()
+        if (hits.isEmpty()) return 0.0
+        val best = hits.first() / top
+        val extra = hits.drop(1).sum() / total
+        return (0.8 * best + 0.2 * extra).coerceIn(0.0, 1.0)
+    }
+
+    /** Quality 0..1: rating, pulled towards an average 6.0 while there are few votes. */
+    fun quality(rating: Double?, votes: Int): Double {
+        val r = rating ?: return 0.45
+        val v = votes.coerceAtLeast(0).toDouble()
+        val trust = v / (v + 400.0)
+        val shrunk = trust * r + (1 - trust) * 6.0
+        return ((shrunk - 4.0) / 5.0).coerceIn(0.0, 1.0)
+    }
+
+    /** Newness 0..1: this or last year = 1, then less each year, nothing after 15 years. */
+    fun recency(year: Int?, nowYear: Int): Double {
+        val y = year ?: return 0.3
+        val age = (nowYear - y).coerceAtLeast(0)
+        return (1.0 - (age - 1).coerceAtLeast(0) / 14.0).coerceIn(0.0, 1.0)
+    }
+
+    fun score(c: Cand, w: Map<Int, Double>, nowYear: Int): Double {
+        val q = quality(c.rating, c.votes)
+        val n = recency(c.year, nowYear)
+        return if (w.isEmpty()) 0.6 * q + 0.4 * n
+        else 0.55 * affinity(c.genres, w) + 0.30 * q + 0.15 * n
+    }
+
+    /** Candidates ranked best first, each [Cand.key] once, at most [limit]. */
+    fun rank(cands: List<Cand>, w: Map<Int, Double>, nowYear: Int, limit: Int): List<Cand> {
+        val seen = HashSet<String>()
+        return cands.asSequence()
+            .map { it to score(it, w, nowYear) }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .filter { seen.add(it.key) }
+            .take(limit)
+            .toList()
+    }
+
+    /** Lists taken in turns (a, b, c, a, b, c …), so each source gets places near the top. */
+    fun <T> interleave(lists: List<List<T>>): List<T> {
+        val out = ArrayList<T>()
+        val max = lists.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until max) for (l in lists) if (i < l.size) out.add(l[i])
+        return out
+    }
+}

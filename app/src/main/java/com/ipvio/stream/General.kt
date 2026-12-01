@@ -32,6 +32,8 @@ object General {
     var trailerHome by mutableStateOf(false)
     /** W-002: "Movies" / "Series" in the sidebar open the categories screen right away instead of their home page. */
     var vodCats by mutableStateOf(true)
+    /** Apple-style home: big picture plus recommendation rows only ("Top picks for you" etc.), no provider category rows. */
+    var appleHome by mutableStateOf(true)
     /** Live TV: show the quality variants of one channel (8K/4K/FHD/HD/SD) as a single row. */
     var bundleLive by mutableStateOf(true)
     /** Live TV channel row size: 0 = small, 1 = normal (default), 2 = large. */
@@ -134,6 +136,7 @@ object General {
         trailerPreview = p.getBoolean("trailer_preview", true)
         trailerHome = p.getBoolean("trailer_home", false)
         vodCats = p.getBoolean("vod_cats", true)
+        appleHome = p.getBoolean("apple_home", true)
         bundleLive = p.getBoolean("bundle_live", true)
         channelRowSize = p.getInt("channel_row_size", 1).coerceIn(0, 2)
         // Users who never chose a mode get "daily": the first start still loads the list once (lastRefresh = 0),
@@ -182,6 +185,7 @@ object General {
     fun setBundleLive(c: Context, v: Boolean) { bundleLive = v; prefs(c).edit().putBoolean("bundle_live", v).apply() }
     fun setChannelRowSize(c: Context, v: Int) { channelRowSize = v.coerceIn(0, 2); prefs(c).edit().putInt("channel_row_size", channelRowSize).apply() }
     fun setVodCats(c: Context, v: Boolean) { vodCats = v; prefs(c).edit().putBoolean("vod_cats", v).apply() }
+    fun setAppleHome(c: Context, v: Boolean) { appleHome = v; prefs(c).edit().putBoolean("apple_home", v).apply() }
     fun setConfirmExit(c: Context, v: Boolean) { confirmExit = v; prefs(c).edit().putBoolean("confirm_exit", v).apply() }
     fun setKeepAwakeBrowse(c: Context, v: Boolean) { keepAwakeBrowse = v; prefs(c).edit().putBoolean("keep_awake_browse", v).apply() }
     fun setTrailerPreview(c: Context, v: Boolean) { trailerPreview = v; prefs(c).edit().putBoolean("trailer_preview", v).apply() }

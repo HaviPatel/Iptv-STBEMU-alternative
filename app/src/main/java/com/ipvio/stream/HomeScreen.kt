@@ -337,6 +337,17 @@ fun HomeScreen(
         HomeLookCache.because = HomeLookCache.Because(becauseIds, byId, value)
     }
 
+    // Apple-style home: "Top picks for you" from the recommendation engine. Names come first (TMDB, taste from the history),
+    // then only those titles are matched or fetched from the portal (see Reco), not the whole catalogue.
+    val apple = General.appleHome
+    val pickHist = remember(histHome) { histHome.filter { it.kind != Kind.LIVE }.take(30) }
+    val pickKey = pickHist.take(10).map { it.id }
+    val picks by produceState(if (apple) (Reco.cached() ?: emptyList()) else emptyList(), apple, pickKey, byId.isNotEmpty(), MetaRepo.enabled()) {
+        if (!apple || byId.isEmpty()) return@produceState
+        value = homeSafe(Reco.picks(ctx, PlaylistStore.channels, pickHist), noAdult)
+    }
+    val newAll = remember(rowMovies, rowSeries) { RecentSortLogic.newestN(rowMovies + rowSeries, 40) { it.added } }
+
     // Check new episodes of favorite series (bell)
     LaunchedEffect(byId.size, Library.favs.size) {
         if (byId.isNotEmpty()) NewEpisodes.check(ctx, Library.favs.mapNotNull { byId[it] }.filter { it.kind == Kind.SERIES })
@@ -349,8 +360,9 @@ fun HomeScreen(
     val ready = remember { mutableStateListOf<Item>() }
     // Also use the sizes of movies/series as a key: if the computed home screen arrives only after the list (and without trend titles,
     // i.e. the same empty trend list), the selection stayed empty and the big picture was missing.
-    val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab) {
-        when (tab) {
+    val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab, picks) {
+        if (tab == 0 && apple && picks.isNotEmpty()) (picks.take(12) + trendItems.take(6)).distinctBy { it.id }
+        else when (tab) {
             1 -> (trendItems.filter { it.kind == Kind.MOVIE }.take(8) + rowMovies.takeLast(30).reversed())
             2 -> (trendItems.filter { it.kind == Kind.SERIES }.take(8) + rowSeries.takeLast(30).reversed())
             else -> (trendItems.take(8) + rowMovies.takeLast(25).reversed() + rowSeries.takeLast(15).reversed())
@@ -665,7 +677,7 @@ fun HomeScreen(
             // Card widths and height of the big picture from the available space (as in the design: everything at a glance)
             val grid = remember(maxWidth, Design.k, General.cardSize) { cardGrid(maxWidth - RowPadX * 2) }
             // Design: big picture 420 px high (start), 345 px (movies/series)
-            val heroH = dpx(if (tab == 0) 540 else 450)
+            val heroH = dpx(if (tab == 0) (if (apple) 760 else 540) else 450)
             val keepSettings = AddFlowLogic.keepsSettingsPage(tab, PlaylistStore.lists.isNotEmpty())
             when {
                 // Download/parse without a shown list: loading screen with progress (and possibly language selection)
@@ -721,7 +733,28 @@ fun HomeScreen(
                     if (ct > 1f) clipRect(top = ct) { this@drawWithContent.drawContent() } else drawContent()
                 }, state = states[tab], contentPadding = PaddingValues(bottom = dpx(420))) {
                     when (tab) {
-                        0 -> {
+                        0 -> if (apple) {
+                            // Apple-style home: the big picture, then only recommendation rows (no provider category names)
+                            if (ready.isNotEmpty()) item(key = "hero") { Hero(ready.toList(), heroH, true, onOpen, onPlayNow, header, { heroScroll(states[0]) }) { scope.launch { states[0].animateScrollToItem(0) } } }
+                            else item(key = "top") { header(Modifier) }
+                            if (resumeList.isNotEmpty()) item(key = "resume") { ResumeRow(resumeList, cardW, onResume) }
+                            if (picks.isNotEmpty()) item(key = "picks") { ItemsRow("Top picks for you", picks, cardW, onOpen) { onBrowse(BrowseReq("Top picks for you", picks, SORT_PLAYLIST)) } }
+                            because?.let { (src, l) ->
+                                item(key = "because") { ItemsRow("Because you watched " + src.title, l, cardW, onOpen) { onBrowse(BrowseReq("Like " + src.title, l, SORT_PLAYLIST)) } }
+                            }
+                            if (trendItems.size >= 3) item(key = "trend") {
+                                ItemsRow("Top 10 heute", trendTop, cardW, onOpen, style = CARD_TOP10) { onBrowse(BrowseReq("Im Trend", trendItems, SORT_PLAYLIST)) }
+                            }
+                            if (newAll.isNotEmpty()) item(key = "newall") { ItemsRow("New this week", newAll, cardW, onOpen) { onBrowse(BrowseReq("New this week", rowMovies + rowSeries, SORT_NEW)) } }
+                            if (topM.size >= 8) item(key = "topm") { ItemsRow("Top rated movies", topM, cardW, onOpen) { onBrowse(BrowseReq("Top rated movies", topM, SORT_RATING)) } }
+                            if (topS.size >= 8) item(key = "tops") { ItemsRow("Top rated series", topS, cardW, onOpen) { onBrowse(BrowseReq("Top rated series", topS, SORT_RATING)) } }
+                            if (wlVod.isNotEmpty()) item(key = "wl") { ItemsRow("Meine Liste", wlVod, cardW, onOpen) { onTab(MenuLogic.MYLIST) } }
+                            if (favLiveHome.isNotEmpty()) item(key = "favch") { ItemsRow("Meine Sender", favLiveHome, cardW, onOpen) { onTab(3) } }
+                            if (histHome.isNotEmpty()) item(key = "hist") { ItemsRow("Zuletzt geschaut", histTop, cardW, onOpen) { onBrowse(BrowseReq("Zuletzt geschaut", histHome, SORT_PLAYLIST)) } }
+                            if (movies.isEmpty() && series.isEmpty()) {
+                                item { EmptyHint("Diese Playlist enthält keine Filme oder Serien. Live TV findest du links.") }
+                            }
+                        } else {
                             // Order and selection of the blocks: Settings > Customize home (HomeLayout)
                             if (HomeEdit.active) item(key = "editTop") {
                                 Row(Modifier.padding(start = RowPadX + dpx(2), top = dpx(12)), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

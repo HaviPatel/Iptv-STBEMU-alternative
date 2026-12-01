@@ -334,6 +334,33 @@ object StalkerApi {
         return Chunk(sb.toString(), cur, r.ok && !r.more, r.ok)
     }
 
+    /** Movie category names per source, for titles found by [searchVod] (kept for the running session). */
+    private val vodCatNames = HashMap<Int, Map<String, String>>()
+
+    /**
+     * Apple-style home: look a title up on the portal by name (Ministra "search" on get_ordered_list, first page only).
+     * Returns M3U lines in the same form as the normal list, with each title in its own provider category, so the
+     * recommendations can fetch exactly the titles they want instead of the whole catalogue. Empty when nothing came
+     * back. A portal that ignores the search sends unrelated titles: the caller keeps only an exact name match.
+     */
+    fun searchVod(src: StalkerLogic.Source, query: String): String {
+        val q = query.trim()
+        if (q.length < 2) return ""
+        val s = runCatching { login(src) }.getOrNull() ?: return ""
+        val cats = synchronized(vodCatNames) { vodCatNames[src.key] }
+            ?: categories(s, "vod", "get_categories").also { m -> if (m.isNotEmpty()) synchronized(vodCatNames) { vodCatNames[src.key] = m } }
+        val o = js(src, StalkerLogic.api(s.endpoint, "vod", "get_ordered_list", "&search=${enc(q)}&p=1&sortby=added"), s.token) as? JSONObject ?: return ""
+        val a = o.optJSONArray("data") ?: return ""
+        val sb = StringBuilder()
+        val em = Emitter(src) { sb.append(it).append('\n') }
+        for (i in 0 until a.length()) {
+            val x = a.optJSONObject(i) ?: continue
+            val cid = x.opt("category_id")?.toString().orEmpty()
+            em.video(x, "vod", cid, cats[cid] ?: "Movies")
+        }
+        return sb.toString()
+    }
+
     private val probed = HashSet<Int>()
     private val probeScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 

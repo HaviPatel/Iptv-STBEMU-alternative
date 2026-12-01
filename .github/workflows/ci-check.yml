@@ -1,0 +1,42 @@
+name: CI check (work branches)
+
+# Compiles work-in-progress branches (work/...) and runs the unit tests, without publishing an APK.
+# The full build log is attached to the pre-release "ci-log" as build-<branch>.log, so it can be read
+# without signing in. Pre-releases never count as "latest", so the app's update link is not affected.
+
+on:
+  push:
+    branches: [ 'work/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile and test
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain compileDebugKotlin testDebugUnitTest 2>&1 | tee build.log
+      - name: Upload log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BR=$(echo "${GITHUB_REF_NAME}" | tr '/' '-')
+          { echo "commit ${GITHUB_SHA} result ${{ job.status }}"; grep -E '^e: |error:|FAILED|BUILD (SUCCESSFUL|FAILED)|warning:.*unused' build.log | head -200; echo '---- tail ----'; tail -150 build.log; } > "build-$BR.log" || true
+          gh release view ci-log >/dev/null 2>&1 || gh release create ci-log --prerelease --latest=false --title "CI logs" --notes "Build logs of work branches"
+          gh release upload ci-log "build-$BR.log" --clobber

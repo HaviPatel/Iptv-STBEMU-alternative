@@ -156,7 +156,8 @@ object SidebarPrefs {
     const val RIGHT = 1
     const val TOP = 2
     val POS_NAMES = listOf("Links", "Rechts", "Oben")
-    var pos by mutableIntStateOf(LEFT)
+    // Apple-style default: the menu as a bar at the top (a choice made under Settings is kept)
+    var pos by mutableIntStateOf(TOP)
         private set
     /** Always with text (otherwise icons only, texts when entering). */
     var labels by mutableStateOf(false)
@@ -164,7 +165,7 @@ object SidebarPrefs {
 
     fun init(c: android.content.Context) {
         val p = Profiles.sp(c, "ipvio_side")
-        pos = p.getInt("pos", LEFT).coerceIn(LEFT, TOP)
+        pos = p.getInt("pos", TOP).coerceIn(LEFT, TOP)
         labels = p.getBoolean("labels", false)
     }
 
