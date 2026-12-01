@@ -100,6 +100,13 @@ private fun FocusedBackdrop(focused: State<Item?>, modifier: Modifier) { LiveBac
 @Composable
 private fun FocusedNowPanel(focused: State<Item?>, fallback: Item?, compact: Boolean = false) { LiveNowPanel(focused.value ?: fallback, compact = compact) }
 
+/** Small live picture of the focused channel, with sound; read only here like [FocusedNowPanel]. */
+@Composable
+private fun FocusedPreview(focused: State<Item?>, modifier: Modifier) {
+    val ch = focused.value ?: return
+    SecondStream(ch, split = false, audioOn = true, modifier = modifier, small = true, startDelayMs = 700L)
+}
+
 @Composable
 fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: List<Item>, onOpen: (Item) -> Unit, onPlayNow: (Item) -> Unit = onOpen) {
     val ctx = LocalContext.current
@@ -600,7 +607,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                 }
             }
             // Right: what is on the selected channel
-            Box(Modifier.weight(1.1f).fillMaxHeight().padding(start = dpx(30), end = dpx(60), top = dpx(if (sel == "SEARCH") 70 else 150))) {
+            Box(Modifier.weight(1.1f).fillMaxHeight().padding(start = dpx(30), end = dpx(60), top = dpx(if (sel == "SEARCH" || (sel != "REC" && inChannels)) 70 else 150))) {
                 if (sel == "SEARCH") Column(Modifier.fillMaxSize()) {
                     // Compact info on top, then the input field directly above the keyboard (the field has room, the info is smaller)
                     Box(Modifier.weight(1f).fillMaxWidth()) { FocusedNowPanel(focusedState, list.firstOrNull(), compact = true) }
@@ -624,6 +631,10 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                             firstKey = kbFirst, onFocusChange = {}, onRight = { true }
                         )
                     }
+                } else if (sel != "REC" && inChannels) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(dpx(18))) {
+                    // Live preview of the focused channel (like STB Emu): starts after a short pause so scrolling does not open streams
+                    FocusedPreview(focusedState, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    FocusedNowPanel(focusedState, list.firstOrNull(), compact = true)
                 } else FocusedNowPanel(focusedState, list.firstOrNull())
             }
                     }
