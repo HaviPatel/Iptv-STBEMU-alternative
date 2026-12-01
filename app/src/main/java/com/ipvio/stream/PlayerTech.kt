@@ -33,15 +33,18 @@ fun BoxScope.PTechOverlay(player: ExoPlayer) {
                 out.add("Video: " + codecName(vf.sampleMimeType).ifBlank { vf.sampleMimeType ?: "?" } + "  " + vf.width + "×" + vf.height + "  " + TechText.fps(vf.frameRate) + " fps")
                 val br = if (vf.averageBitrate > 0) vf.averageBitrate else vf.bitrate
                 if (br > 0) out.add("Video-Rate (laut Datei): " + TechText.kbps(br))
+                out.add("Picture: " + hdrLabel(vf))
             } else out.add("Video: –")
             val af = player.audioFormat
-            if (af != null) out.add("Ton: " + codecName(af.sampleMimeType).ifBlank { af.sampleMimeType ?: "?" } + "  " + channelLabel(af.channelCount) + "  " + (af.sampleRate / 1000.0) + " kHz")
+            if (af != null) out.add("Ton: " + codecName(af.sampleMimeType).ifBlank { af.sampleMimeType ?: "?" } + "  " + channelLabel(af.channelCount) + "  " + (af.sampleRate / 1000.0) + " kHz" +
+                (if (af.sampleMimeType == androidx.media3.common.MimeTypes.AUDIO_E_AC3_JOC || af.sampleMimeType == androidx.media3.common.MimeTypes.AUDIO_AC4) "  · Dolby Atmos" else ""))
             val dc = player.videoDecoderCounters
             if (dc != null) {
                 dc.ensureUpdated()
                 out.add("Bilder: ${dc.renderedOutputBufferCount} gezeigt · ${dc.droppedBufferCount} verworfen")
             }
             out.add("Puffer: " + TechText.secs(player.totalBufferedDuration))
+            out.add("Screen: " + screenLabel())
             lines = out
             delay(1000)
         }
@@ -52,4 +55,23 @@ fun BoxScope.PTechOverlay(player: ExoPlayer) {
     ) {
         lines.forEach { androidx.compose.foundation.text.BasicText(Lang.tr(it), style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = FontFamily.Monospace)) }
     }
+}
+
+/** SDR, HDR10, HLG or Dolby Vision, from the video format of the stream. */
+private fun hdrLabel(f: androidx.media3.common.Format): String {
+    val mime = f.sampleMimeType.orEmpty()
+    val codecs = f.codecs.orEmpty().lowercase()
+    if (mime == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION || codecs.startsWith("dvh") || codecs.startsWith("dva") || codecs.startsWith("dav1")) return "Dolby Vision"
+    return when (f.colorInfo?.colorTransfer) {
+        androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> "HDR10"
+        androidx.media3.common.C.COLOR_TRANSFER_HLG -> "HLG"
+        else -> "SDR"
+    }
+}
+
+/** What the app detected about the TV and the box (decides which copy "Automatic" picks). */
+private fun screenLabel(): String {
+    val h = DeviceCaps.displayHeight
+    val disp = when { h >= 2000 -> "4K TV"; h >= 1000 -> "Full HD TV"; h > 0 -> "HD TV"; else -> "unknown" }
+    return disp + " · 4K decoder: " + (if (DeviceCaps.hevc4k) "yes" else "no")
 }

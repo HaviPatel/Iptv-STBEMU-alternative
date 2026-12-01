@@ -71,7 +71,8 @@ object DeviceCaps {
 /** Settings for source/quality and what the app has learned about this device (applies to all profiles). */
 object PlaybackPrefs {
     /** [QualityLogic.AUTO] … [QualityLogic.MAX_HD] */
-    var quality by mutableIntStateOf(QualityLogic.AUTO)
+    // Default: always the best copy (4K before FHD before HD); stutter still falls back to a smaller copy when switched on
+    var quality by mutableIntStateOf(QualityLogic.HIGHEST)
         private set
     /** On stutter/error switch automatically to another (smaller) source. */
     var autoFallback by mutableStateOf(true)
@@ -95,7 +96,7 @@ object PlaybackPrefs {
         inited = true
         DeviceCaps.initAsync(c)
         val p = prefs(c)
-        quality = p.getInt("quality", QualityLogic.AUTO).coerceIn(0, 3)
+        quality = p.getInt("quality", QualityLogic.HIGHEST).coerceIn(0, 3)
         autoFallback = p.getBoolean("fallback", true)
         probe = p.getBoolean("probe", true)
         tunneling = p.getBoolean("tunneling", false)
