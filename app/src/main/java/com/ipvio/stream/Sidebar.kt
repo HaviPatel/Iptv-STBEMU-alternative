@@ -178,7 +178,7 @@ object SidebarPrefs {
 }
 
 /** Height of the bar at the top. */
-val TopBarH: androidx.compose.ui.unit.Dp get() = dpx(68)
+val TopBarH: androidx.compose.ui.unit.Dp get() = if (General.appleHome) AppleBarH else dpx(68)
 
 /** Space for the sidebar at the content (left, right or top). */
 fun Modifier.sidebarPad(): Modifier = when (SidebarPrefs.pos) {
@@ -201,7 +201,10 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     // T-052a: the Downloads entry is shown only when at least one download exists
-    val visible = AppSettings.menuOrder.filter { it !in AppSettings.menuHidden && (it != MenuLogic.DOWNLOADS || DownloadStore.hasAny(ctx)) }
+    // Apple-style top bar: fixed tabs (Home, Live TV, Movies, Series) plus search and settings
+    val appleBar = pos == SidebarPrefs.TOP && General.appleHome
+    val visible = if (appleBar) APPLE_TABS + listOf(MenuLogic.SEARCH, MenuLogic.SETTINGS)
+        else AppSettings.menuOrder.filter { it !in AppSettings.menuHidden && (it != MenuLogic.DOWNLOADS || DownloadStore.hasAny(ctx)) }
     val activeVisible = tab in visible
     // Entry that receives the "active" focus requester: the active tab, or the first entry when the active tab is hidden
     // (Search is hidden by default); without it Back from the search results had no sidebar item to go to (T-013)
@@ -239,6 +242,10 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
         .focusGroup()
         .onFocusChanged { focusIn = it.hasFocus; onFocusIn(it.hasFocus) }
 
+    if (appleBar) {
+        AppleTopBar(tab, focusIn, modifier.then(group), anchorId, activeFocus, onPick)
+        return
+    }
     if (pos == SidebarPrefs.TOP) {
         // Bar at the top: icons with text side by side
         Row(

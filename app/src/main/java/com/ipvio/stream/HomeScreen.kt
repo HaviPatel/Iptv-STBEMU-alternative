@@ -629,7 +629,7 @@ fun HomeScreen(
 
     // Round 17b (Cinematic Remake): background and info follow the selected title once the big picture has scrolled away
     // T-070: "Weak device" without the background picture: Home, Movies and Series then scroll like Favorites and My list
-    val bbTab = tab in 0..2 && !DevicePerf.reduceVisuals
+    val bbTab = tab in 0..2 && !DevicePerf.reduceVisuals && !(apple && tab == 0)
     val bbState = states[tab.coerceIn(0, states.lastIndex)]
     // Round 18: even when the big picture is still partly visible (e.g. first row "Popular series"), the background shows
     // the info of the selected title – and the big picture (slideshow) pauses.
@@ -673,7 +673,8 @@ fun HomeScreen(
     val pivotSpec = remember(tab) { PivotSpec(0.5f) { states[tab.coerceIn(0, states.lastIndex)] } }
     Box(Modifier.fillMaxSize()) {
         if (bbTab) BillboardLayer(bbA, bbItemState, Modifier.padding(start = SideStart + dpx(56), top = dpx(64) + (if (SidebarPrefs.pos == SidebarPrefs.TOP) TopBarH else 0.dp)))
-        BoxWithConstraints(Modifier.fillMaxSize().sidebarPad()) {
+        // Apple-style home: the picture reaches up under the (transparent) top bar
+        BoxWithConstraints(if (apple && tab == 0) Modifier.fillMaxSize() else Modifier.fillMaxSize().sidebarPad()) {
             // Card widths and height of the big picture from the available space (as in the design: everything at a glance)
             val grid = remember(maxWidth, Design.k, General.cardSize) { cardGrid(maxWidth - RowPadX * 2) }
             // Design: big picture 420 px high (start), 345 px (movies/series)
@@ -708,6 +709,32 @@ fun HomeScreen(
                             PillButton("Playlist hinzufügen", light = err == null && !allHidden) { onAdd() }
                         }
                     }
+                }
+                tab == 0 && apple -> {
+                    val heroes = ready.toList().ifEmpty { picks.take(6) }
+                    val becauseSrc = because?.first
+                    val becauseIds = remember(because) { because?.second?.map { it.id }?.toHashSet() ?: emptySet<String>() }
+                    val trendIds = remember(trendItems) { trendItems.map { it.id }.toHashSet() }
+                    AppleHome(
+                        state = states[0], heroes = heroes,
+                        heroWhy = { h -> when {
+                            becauseSrc != null && h.id in becauseIds -> "Because you watched " + becauseSrc.title
+                            h.id in trendIds -> "Trending now"
+                            else -> "Top pick for you"
+                        } },
+                        resume = resumeList,
+                        rows = listOf(
+                            ApRow("picks", "Top picks for you", picks, wide = true),
+                            ApRow("because", becauseSrc?.let { "Because you watched " + it.title } ?: "", because?.second ?: emptyList()),
+                            ApRow("trend", "Trending in your library", trendTop),
+                            ApRow("newall", "New this week", newAll),
+                            ApRow("topm", "Top rated movies", topM.take(30)),
+                            ApRow("tops", "Top rated series", topS.take(30)),
+                            ApRow("wl", "My list", wlVod),
+                            ApRow("hist", "Recently watched", histTop.filter { it.kind != Kind.LIVE })
+                        ),
+                        onOpen = onOpen, onPlay = onPlayNow, onResume = onResume
+                    )
                 }
                 tab == 3 -> LiveTab(live, liveP, favLive, onOpen, onPlayNow)
                 tab == MenuLogic.SPORT -> SportHub(live) { ch, l -> ZapContext.list = l; ZapContext.key = null; onOpen(ch) }

@@ -111,7 +111,8 @@ object General {
     /** Font family of the choice. These are system fonts every Android device brings along. */
     fun fontFamily(idx: Int = fontIdx): FontFamily? {
         val i = idx.coerceIn(0, FONTS.lastIndex)
-        if (i == 0) return OUTFIT
+        // Apple-style: Inter (close to Apple's system font, with real medium/semibold weights) instead of Outfit
+        if (i == 0) return if (appleHome) INTER else OUTFIT
         if (i == 1) return INTER
         val name = FONT_FAMILIES[i] ?: return null
         return familyCache[i] ?: FontFamily(
