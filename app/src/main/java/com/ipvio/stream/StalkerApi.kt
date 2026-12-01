@@ -30,6 +30,8 @@ object StalkerApi {
     private const val MAX_CHANNELS = 30000
     /** Pages per step when a category is opened or scrolled further (~14 titles per page), see [loadChunk]. */
     private const val LOAD_CHUNK = 4
+    /** Most pages per category fetched while the list loads (~14 titles per page, about 11,000 titles). */
+    private const val FULL_PAGES = 800
     /** Short pause between two pages so the portal does not block (one request per category while loading). */
     private const val PAGE_PAUSE_MS = 120L
     /** This many categories in a row without an answer: wait [COOLDOWN_MS], at most [MAX_COOLDOWNS] times. */
@@ -314,7 +316,9 @@ object StalkerApi {
     /** First page of a category. The portal sends the newest first; the app reads "new" from the end of the list: write oldest first. */
     private fun firstPage(src: StalkerLogic.Source, type: String, cid: String, cname: String, check: () -> Unit, em: Emitter): Paged {
         val rows = ArrayList<JSONObject>()
-        val r = pageRange(src, type, catExtra(cid), 1, 1, check) { rows.add(it) }
+        // Whole category at once (not only the newest page), so sorting, genres and "Top rated" see every title.
+        // A category that stops answering part-way keeps the rest for on-demand loading ([loadChunk]).
+        val r = pageRange(src, type, catExtra(cid), 1, FULL_PAGES, check) { rows.add(it) }
         for (i in rows.indices.reversed()) em.video(rows[i], type, cid, cname)
         return r
     }

@@ -31,7 +31,7 @@ object General {
     /** Home screen: the trailer of the selected title plays behind the big picture (default off). */
     var trailerHome by mutableStateOf(false)
     /** W-002: "Movies" / "Series" in the sidebar open the categories screen right away instead of their home page. */
-    var vodCats by mutableStateOf(false)
+    var vodCats by mutableStateOf(true)
     /** Live TV: show the quality variants of one channel (8K/4K/FHD/HD/SD) as a single row. */
     var bundleLive by mutableStateOf(true)
     /** Live TV channel row size: 0 = small, 1 = normal (default), 2 = large. */
@@ -133,7 +133,7 @@ object General {
         keepAwakeBrowse = p.getBoolean("keep_awake_browse", false)
         trailerPreview = p.getBoolean("trailer_preview", true)
         trailerHome = p.getBoolean("trailer_home", false)
-        vodCats = p.getBoolean("vod_cats", false)
+        vodCats = p.getBoolean("vod_cats", true)
         bundleLive = p.getBoolean("bundle_live", true)
         channelRowSize = p.getInt("channel_row_size", 1).coerceIn(0, 2)
         // Users who never chose a mode get "daily": the first start still loads the list once (lastRefresh = 0),
