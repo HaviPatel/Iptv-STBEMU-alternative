@@ -593,7 +593,8 @@ private fun AppContent() {
                     browse = BrowseState(BrowseReq(name, list, sort, genre, category = if (genre == null) name else null, siblings = sibs))
                 },
                 onOpen = open,
-                onBack = { cats = null },
+                // Apple-style: Movies/Series are their categories; Back goes to Home instead of the old area page
+                onBack = { cats = null; if (General.appleHome && tab in 1..2) goTab(MenuLogic.HOME) },
                 onGoTab = { if (it != MenuLogic.EPG) cats = null; goTab(it) }
             ) }
             adding -> Box(Modifier.fillMaxSize().screenEnter()) { AddPlaylistScreen { adding = false } }

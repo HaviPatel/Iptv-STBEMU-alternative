@@ -229,27 +229,30 @@ private fun ApBackdrop(item: Item) {
 @Composable
 private fun BoxScope.ApHeroText(item: Item, why: String, onOpen: (Item) -> Unit, onPlay: (Item) -> Unit) {
     val ctx = LocalContext.current
-    Crossfade(item, animationSpec = tween(500), label = "aptext", modifier = Modifier.align(Alignment.TopStart).padding(start = ax(96), top = ax(300)).widthIn(max = ax(880))) { c ->
-        val m = rememberMeta(c)
-        Column(verticalArrangement = Arrangement.spacedBy(ax(22))) {
-            if (why.isNotEmpty()) Text(raw = true, text = why, color = ApWarm, fontSize = axs(22), fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(raw = true, text = c.title, color = Color.White, fontSize = axs(116), lineHeight = axs(112), fontFamily = Playfair, fontWeight = FontWeight.Bold,
-                letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            ApMetaLine(c, m)
-            m?.overview?.takeIf { it.isNotBlank() }?.let {
-                Text(raw = true, text = it, color = Color.White.copy(alpha = .86f), fontSize = axs(26), lineHeight = axs(37), maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = ax(780)))
+    Column(
+        Modifier.align(Alignment.BottomStart).padding(start = ax(96), bottom = ax(28)).widthIn(max = ax(900)),
+        verticalArrangement = Arrangement.spacedBy(ax(34))
+    ) {
+        // Text crossfades between titles; the buttons below stay put and follow the text's height
+        Crossfade(item, animationSpec = tween(500), label = "aptext") { c ->
+            val m = rememberMeta(c)
+            Column(verticalArrangement = Arrangement.spacedBy(ax(20))) {
+                if (why.isNotEmpty()) Text(raw = true, text = why, color = ApWarm, fontSize = axs(22), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(raw = true, text = c.title, color = Color.White, fontSize = axs(104), lineHeight = axs(104), fontFamily = Playfair, fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                ApMetaLine(c, m)
+                m?.overview?.takeIf { it.isNotBlank() }?.let {
+                    Text(raw = true, text = it, color = Color.White.copy(alpha = .86f), fontSize = axs(26), lineHeight = axs(37), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = ax(800)))
+                }
             }
         }
-    }
-    Row(
-        Modifier.align(Alignment.BottomStart).padding(start = ax(96), bottom = ax(28)),
-        horizontalArrangement = Arrangement.spacedBy(ax(18)), verticalAlignment = Alignment.CenterVertically
-    ) {
-        ApButton("Play", primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(ContentFocus.req)) { onPlay(item) }
-        ApButton("More info", primary = false, modifier = Modifier.focusRequester(HeroFocus.second)) { onOpen(item) }
-        val inList = Library.isWatch(item.id)
-        ApCircleButton(if (inList) AIcon.Check else AIcon.Plus) { Library.toggleWatch(ctx, item.id) }
+        Row(horizontalArrangement = Arrangement.spacedBy(ax(18)), verticalAlignment = Alignment.CenterVertically) {
+            ApButton("Play", primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(ContentFocus.req)) { onPlay(item) }
+            ApButton("More info", primary = false, modifier = Modifier.focusRequester(HeroFocus.second)) { onOpen(item) }
+            val inList = Library.isWatch(item.id)
+            ApCircleButton(if (inList) AIcon.Check else AIcon.Plus) { Library.toggleWatch(ctx, item.id) }
+        }
     }
 }
 
