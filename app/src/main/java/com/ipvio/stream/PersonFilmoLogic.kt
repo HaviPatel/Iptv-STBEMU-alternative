@@ -14,4 +14,22 @@ object PersonFilmoLogic {
 
     /** How many of the titles are in the own playlist. */
     fun inPlaylist(entries: List<FilmoEntry>): Int = entries.count { it.item != null }
+
+    /**
+     * A playlist copy of a TMDB title among [cands]: same cleaned title (tags, brackets and year removed), same kind,
+     * year within one when both are known (TMDB and providers often differ by a year). Best quality first.
+     */
+    fun findCopy(title: String, year: Int?, isTv: Boolean, cands: List<Item>): Item? {
+        val k = LangVersionsLogic.titleKey(title)
+        if (k.isEmpty()) return null
+        val kind = if (isTv) Kind.SERIES else Kind.MOVIE
+        return cands.filter { c ->
+            c.kind == kind && LangVersionsLogic.titleKey(c.title) == k &&
+                (year == null || year == 0 || c.year == null || c.year == 0 || kotlin.math.abs(c.year - year) <= 1)
+        }.maxByOrNull { QualityLogic.rank(it.quality) }
+    }
+
+    /** Longest word of [title] (cheap pre-filter before [findCopy] over a whole playlist). */
+    fun keyWord(title: String): String =
+        LangVersionsLogic.searchName(title).split(' ').maxByOrNull { it.length }.orEmpty()
 }

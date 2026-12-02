@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -123,7 +124,13 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
         val i = info ?: return@produceState
         value = withContext(Dispatchers.Default) {
             val idx = LibMatch.indexFor(all)
-            val list = i.titles.map { r -> FilmoEntry(r.title, r.year?.toIntOrNull(), r.isTv, r.poster, idx.find(r)) }
+            // Second try by cleaned title: provider names like "Heart of the Beast (2026) 4K" or "EN - …" that the
+            // TMDB match misses (copies by cleaned title, built once per playlist)
+            val copies = VersionIndex.get(all)
+            val list = i.titles.map { r ->
+                val y = r.year?.toIntOrNull()
+                FilmoEntry(r.title, y, r.isTv, r.poster, idx.find(r) ?: PersonFilmoLogic.findCopy(r.title, y, r.isTv, copies[LangVersionsLogic.titleKey(r.title)].orEmpty()))
+            }
             // The title they came from is always included (TMDB does not know every work for some people)
             val origin = ref.from?.let { id -> all.firstOrNull { it.id == id } }
             if (origin != null && list.none { it.item?.id == origin.id })
@@ -139,8 +146,30 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
     // Filmography filter: 0 all, 1 movies, 2 series
     var kindFilter by remember(ref.id) { mutableIntStateOf(0) }
     val first = remember { FocusRequester() }
-    // T-069d: as soon as the first card is laid out (before: after 150 ms)
-    LaunchedEffect(owned.isNotEmpty()) { if (owned.isNotEmpty()) focusSoon(150) { runCatching { first.requestFocus() }.getOrDefault(false) } }
+    // T-069d: as soon as the first card is laid out (before: after 150 ms). In the filmography every card takes the focus.
+    val canFocus = if (tab == 0) owned.isNotEmpty() else entries.isNotEmpty()
+    LaunchedEffect(canFocus) { if (canFocus) focusSoon(150) { runCatching { first.requestFocus() }.getOrDefault(false) } }
+    // A title that is not loaded yet: OK asks the provider for it (one search), then opens it when it is there
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var finding by remember(ref.id) { mutableStateOf<String?>(null) }
+    val notFound = remember(ref.id) { androidx.compose.runtime.mutableStateListOf<String>() }
+    val onFind: (FilmoEntry) -> Unit = find@{ e ->
+        val key = e.title + "|" + e.year
+        if (finding != null || key in notFound) return@find
+        finding = key
+        scope.launch {
+            val u = PlaylistStore.shownUrl
+            val src = u?.let { StalkerLogic.parse(it) }
+            val fresh = if (u != null && src != null) withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(e.title)) } else emptyList()
+            val hit = PersonFilmoLogic.findCopy(e.title, e.year, e.isTv, fresh) ?: withContext(Dispatchers.Default) {
+                val w = PersonFilmoLogic.keyWord(e.title)
+                PersonFilmoLogic.findCopy(e.title, e.year, e.isTv, if (w.isEmpty()) emptyList() else PlaylistStore.channels.filter { it.title.contains(w, ignoreCase = true) })
+            }
+            finding = null
+            if (hit != null) onOpen(hit) else notFound.add(key)
+        }
+    }
     val tabNames = listOf("Übersicht", "Filmografie")
 
     Box(Modifier.fillMaxSize().background(Bg)) {
@@ -187,7 +216,7 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
                 }
                 when (tab) {
                     0 -> OverviewTab(owned, onOpen, first)
-                    else -> FilmographyTab(entries, kindFilter, { kindFilter = it }, onOpen, first, loaded && info == null)
+                    else -> FilmographyTab(entries, kindFilter, { kindFilter = it }, onOpen, first, loaded && info == null, finding, notFound, onFind)
                 }
             }
         }
@@ -222,7 +251,8 @@ private fun OverviewTab(owned: List<Item>, onOpen: (Item) -> Unit, first: FocusR
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FilmographyTab(
-    entries: List<FilmoEntry>, kindFilter: Int, onFilter: (Int) -> Unit, onOpen: (Item) -> Unit, first: FocusRequester, failed: Boolean
+    entries: List<FilmoEntry>, kindFilter: Int, onFilter: (Int) -> Unit, onOpen: (Item) -> Unit, first: FocusRequester, failed: Boolean,
+    finding: String?, notFound: List<String>, onFind: (FilmoEntry) -> Unit
 ) {
     val shown = PersonFilmoLogic.visible(entries, kindFilter)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -249,23 +279,42 @@ private fun FilmographyTab(
                 val mod = Modifier.fillMaxWidth().then(if (n == 0) Modifier.focusRequester(first) else Modifier)
                 val item = e.item
                 if (item != null) PosterCard(item, { onOpen(item) }, mod)
-                else MissingCard(e, mod)
+                else {
+                    val key = e.title + "|" + e.year
+                    MissingCard(e, mod, finding == key, key in notFound) { onFind(e) }
+                }
             }
         }
     }
 }
 
-/** A title of the person that is NOT in the own playlist: dimmed, marked, not clickable. */
+/**
+ * A title of the person that is not in the loaded playlist yet: dimmed but focusable (so the grid scrolls through every
+ * title). OK looks for it on the provider ([searching]); [gone] = the provider does not have it.
+ */
 @Composable
-private fun MissingCard(e: FilmoEntry, modifier: Modifier) {
-    Column(modifier.graphicsLayer { alpha = 0.5f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun MissingCard(e: FilmoEntry, modifier: Modifier, searching: Boolean, gone: Boolean, onFind: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(DS.RadiusM)
+    Column(modifier.graphicsLayer { alpha = if (f) 1f else if (gone) 0.35f else 0.6f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(DS.RadiusM)).background(Surf),
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).background(Surf)
+                .border(if (f) 3.dp else 0.dp, Color.White, shape)
+                .onFocusChanged { f = it.isFocused }
+                .clickable(onClick = onFind),
             contentAlignment = Alignment.Center
         ) {
             if (e.poster != null) AsyncImage(e.poster, e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
-                Text("Nicht in der Playlist", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Box(Modifier.fillMaxSize().background(Color(0x88000000)).padding(8.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (searching) Spinner(Color.White, Modifier.size(28.dp))
+                    Text(raw = true, text = when {
+                        searching -> "Looking on your provider…"
+                        gone -> "Not on your provider"
+                        else -> "Not loaded yet"
+                    }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    if (f && !searching && !gone) Text(raw = true, text = "Press OK to find it", color = Color(0xCCFFFFFF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
             }
         }
         Text(raw = true, text = e.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

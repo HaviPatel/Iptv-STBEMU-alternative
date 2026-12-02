@@ -320,3 +320,11 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: with two profiles, start the app: the circles show, the last used one is focused; OK opens it. "Add profile" adds one.
 - Status: not device tested.
 
+### B-040 Person page: every filmography title takes the focus; titles not loaded yet can be found on the provider
+
+- Expected: in the filmography of an actor every card can be focused, so the grid scrolls through all titles. Titles in the playlist are matched also by cleaned title ("Title (2026) 4K"). A title that is not loaded shows "Not loaded yet"; OK asks the provider for it (one search) and opens it when found, otherwise the card says "Not on your provider".
+- Marker: `MissingCard(e, mod, finding == key, key in notFound) { onFind(e) }` in `app/src/main/java/com/ipvio/stream/CastUi.kt`
+- Marker: `fun findCopy(title: String, year: Int?, isTv: Boolean, cands: List<Item>): Item?` in `app/src/main/java/com/ipvio/stream/PersonFilmoLogic.kt`
+- Test steps: open a movie, then an actor (e.g. Brad Pitt): Down moves through all rows of the filmography. On a "Not loaded yet" title press OK: "Looking on your provider…", then the movie page opens if the provider has it. A title the provider does not have says "Not on your provider".
+- Status: not device tested.
+
