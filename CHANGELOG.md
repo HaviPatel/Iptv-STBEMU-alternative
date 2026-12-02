@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Home (Apple-style): posters in every row instead of scene pictures; Continue watching shows each title once (copies from other categories count once, holding OK removes all of them); the hero text fades when scrolling so it no longer overlaps the top bar (B-041). Not device tested yet
 - Person page: the filmography scrolls through every title (titles not in the playlist take the focus now); titles are matched also by cleaned name, and OK on a title not loaded yet looks for it on the provider and opens it (B-040). Not device tested yet
 - Categories (Apple-style): Apple look for the category list and a 6-column poster grid; a "See all" tile opens the whole category (B-038). Not device tested yet
 - Profiles (Apple-style): "Who's watching?" with big coloured circles and "Add profile" (B-039). Not device tested yet

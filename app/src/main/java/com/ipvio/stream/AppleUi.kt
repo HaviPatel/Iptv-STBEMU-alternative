@@ -199,7 +199,10 @@ internal fun AppleHome(
         ) { ApBackdrop(hero) }
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = ax(260)), verticalArrangement = Arrangement.spacedBy(ax(56))) {
             item(key = "hero") {
-                Box(Modifier.fillMaxWidth().height(ax(780))) {
+                // The hero text fades while the page scrolls up, so it never slides under the top bar
+                Box(Modifier.fillMaxWidth().height(ax(780)).graphicsLayer {
+                    alpha = if (state.firstVisibleItemIndex == 0) (1f - state.firstVisibleItemScrollOffset / ax(140).toPx()).coerceIn(0f, 1f) else 0f
+                }) {
                     if (hero != null) ApHeroText(hero, heroWhy(hero), onOpen, onPlay)
                     if (heroes.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(end = ax(96), bottom = ax(30)), horizontalArrangement = Arrangement.spacedBy(ax(10))) {
                         heroes.indices.forEach { i ->
@@ -328,21 +331,24 @@ private fun ApRowTitle(title: String, onAll: (() -> Unit)?) {
 @Composable
 private fun ApResumeRow(list: List<Pair<Entry, Item>>, onResume: (Entry, Item) -> Unit) {
     val ctx = LocalContext.current
+    // One card per title: the same movie watched from several categories or languages shows once (most recent first)
+    val keyOf = { i: Item -> i.kind.name + "|" + LangVersionsLogic.titleKey(i.title).ifEmpty { i.id } }
+    val shown = remember(list) { list.distinctBy { keyOf(it.second) } }
     Column {
         ApRowTitle("Continue watching", null)
-        LazyRow(state = RowStates.get("ap|resume"), contentPadding = PaddingValues(horizontal = ax(96), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(32))) {
-            items(list, key = { it.second.id }) { (e, item) ->
+        LazyRow(state = RowStates.get("ap|resume"), contentPadding = PaddingValues(horizontal = ax(96), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(28))) {
+            items(shown, key = { it.second.id }) { (e, item) ->
                 val se = if (e.season > 0 || e.ep > 0) e.season to e.ep else ResumeLogic.seasonEp(e.title)
                 val left = if (e.dur > 0) ((e.dur - e.pos) / 60000).coerceAtLeast(1) else 0L
-                val sub = buildString {
-                    append(item.title)
-                    if (item.kind == Kind.SERIES && se != null) append(" · S${se.first} E${se.second}")
-                    if (left > 0) append(" · ").append(if (left >= 60) "${left / 60} h ${left % 60} min left" else "$left min left")
-                }
+                val sub = listOfNotNull(
+                    if (item.kind == Kind.SERIES && se != null) "S${se.first} E${se.second}" else null,
+                    if (left > 0) (if (left >= 60) "${left / 60} h ${left % 60} min left" else "$left min left") else null
+                ).joinToString(" · ")
                 val prog = if (e.dur > 0) (e.pos.toFloat() / e.dur).coerceIn(0f, 1f) else 0f
-                ApCard(item, wide = true, sub = sub, progress = prog,
+                ApCard(item, wide = false, sub = sub, progress = prog,
                     modifier = Modifier.restoreFocus(item.id).favKeys {
-                        WatchStore.remove(ctx, e.itemId)
+                        // Removes every copy of the title, so a hidden duplicate does not take its place
+                        list.filter { keyOf(it.second) == keyOf(item) }.forEach { WatchStore.remove(ctx, it.first.itemId) }
                         android.widget.Toast.makeText(ctx, Lang.tr("Aus „Weiterschauen“ entfernt"), android.widget.Toast.LENGTH_SHORT).show()
                     }) { onResume(e, item) }
             }
@@ -389,11 +395,16 @@ private fun ApCard(item: Item, wide: Boolean, sub: String?, progress: Float, mod
             if (url != null) ArtImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text(raw = true, text = item.title, color = Color.White, fontSize = axs(if (wide) 26 else 22), fontWeight = FontWeight.SemiBold, maxLines = 3,
                 modifier = Modifier.align(Alignment.Center).padding(ax(16)))
-            if (progress >= 0f) Box(Modifier.align(Alignment.BottomStart).padding(start = ax(24), end = ax(24), bottom = ax(16)).fillMaxWidth().height(ax(6)).clip(RoundedCornerShape(50)).background(Color(0x4DFFFFFF))) {
+            if (progress >= 0f) Box(Modifier.align(Alignment.BottomStart).padding(start = ax(if (wide) 24 else 14), end = ax(if (wide) 24 else 14), bottom = ax(14)).fillMaxWidth().height(ax(6)).clip(RoundedCornerShape(50)).background(Color(0x4DFFFFFF))) {
                 Box(Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(ax(6)).clip(RoundedCornerShape(50)).background(Color.White))
             }
         }
         if (wide) Text(raw = true, text = sub ?: item.title, color = ApMuted, fontSize = axs(20), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else if (sub != null) Column(Modifier.height(ax(52)), verticalArrangement = Arrangement.spacedBy(ax(4))) {
+            // Continue watching: title and what is left are always shown
+            Text(raw = true, text = item.title, color = if (f) Color.White else Color(0xD9FFFFFF), fontSize = axs(20), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(raw = true, text = sub, color = Color(0xA6FFFFFF), fontSize = axs(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         else Column(Modifier.height(ax(52)).graphicsLayer { alpha = if (f) 1f else 0f }, verticalArrangement = Arrangement.spacedBy(ax(4))) {
             Text(raw = true, text = item.title, color = Color.White, fontSize = axs(20), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val yr = m?.year?.take(4) ?: item.year?.toString()

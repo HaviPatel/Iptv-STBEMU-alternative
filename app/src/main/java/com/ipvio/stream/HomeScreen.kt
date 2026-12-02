@@ -714,7 +714,7 @@ fun HomeScreen(
                         } },
                         resume = resumeList,
                         rows = listOf(
-                            ApRow("picks", "Top picks for you", pc(picks), wide = true),
+                            ApRow("picks", "Top picks for you", pc(picks)),
                             ApRow("because", becauseSrc?.let { "Because you watched " + it.title } ?: "", pc(because?.second ?: emptyList())),
                             ApRow("trend", "Trending in your library", pc(trendTop)),
                             ApRow("newall", "New this week", pc(newAll)),

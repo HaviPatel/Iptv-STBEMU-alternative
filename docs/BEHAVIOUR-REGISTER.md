@@ -328,3 +328,10 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open a movie, then an actor (e.g. Brad Pitt): Down moves through all rows of the filmography. On a "Not loaded yet" title press OK: "Looking on your provider…", then the movie page opens if the provider has it. A title the provider does not have says "Not on your provider".
 - Status: not device tested.
 
+### B-041 Apple home: posters only, one Continue watching card per title, hero text fades when scrolling
+
+- Expected: every row of the Apple home shows posters (no scene pictures). Continue watching shows each title once even when several copies were watched (the most recent one), with title and time left below; holding OK removes all copies. The hero text fades out as the page scrolls, so it never runs under the top bar.
+- Marker: `val shown = remember(list) { list.distinctBy { keyOf(it.second) } }` in `app/src/main/java/com/ipvio/stream/AppleUi.kt`
+- Test steps: watch a movie from two categories (e.g. Hindi and Hindi dub): Continue watching shows it once. Hold OK on it: it is gone, no copy appears. Move down to the rows: the hero text fades, nothing overlaps the top bar. All rows show posters.
+- Status: not device tested.
+
