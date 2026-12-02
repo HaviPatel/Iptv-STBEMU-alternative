@@ -298,3 +298,11 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open Search: the focus is on "A". Type "dri": results appear; "Looking on your provider too…" shows briefly and more titles may appear. Hold OK on Delete: the text is cleared. Open a result, Back: the result is focused again; the name is under "Recently searched".
 - Status: not device tested.
 
+### B-037 Apple-style settings: six sections, full settings behind Advanced
+
+- Expected: with "Apple-style home" on, Settings shows Profiles (switch, add, manage), Language (movie language and second choice, saved per profile; menus open the classic language page), Subtitles (on/off, text size, language), Parental controls (PIN, hide adult categories), Updates (version, check now, check automatically) and Advanced. Advanced asks for the parental PIN when one is set, then offers playlist, reload, TMDB key, player, diagnostics, the "Apple-style look" switch and "All settings" (the complete classic settings; Back returns). The profile circle opens the Profiles section.
+- Marker: `tab == MenuLogic.SETTINGS && apple -> AppleSettings(tab, onAdd, reload)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `if (Parental.verify(ctx, pin)) { unlocked = true; true }` in `app/src/main/java/com/ipvio/stream/AppleSettings.kt`
+- Test steps: open Settings: move through the sections, the right side follows. Language: change "Movie language" to Hindi; open a movie that has Hindi and English copies: Hindi is chosen. Subtitles: turn on, play a movie with subtitles: they show. Advanced with a PIN set: the PIN pad shows; a wrong PIN shows a message; the right PIN opens it. "All settings" opens the classic settings; Back returns to the simple page.
+- Status: not device tested.
+

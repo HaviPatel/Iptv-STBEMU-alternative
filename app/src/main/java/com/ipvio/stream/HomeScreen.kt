@@ -726,6 +726,8 @@ fun HomeScreen(
                         onOpen = onOpen, onPlay = onPlayNow, onResume = onResume
                     )
                 }
+                // Apple style: the simple settings (the classic ones open from "Advanced")
+                tab == MenuLogic.SETTINGS && apple -> AppleSettings(tab, onAdd, reload)
                 tab == 3 -> LiveTab(live, liveP, favLive, onOpen, onPlayNow)
                 tab == MenuLogic.SPORT -> SportHub(live) { ch, l -> ZapContext.list = l; ZapContext.key = null; onOpen(ch) }
                 // The selected row stays in the lower half (PivotSpec); rows above are hidden so that at the top
