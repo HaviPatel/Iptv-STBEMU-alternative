@@ -2,6 +2,8 @@ package com.ipvio.stream
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -11,7 +13,12 @@ import java.util.concurrent.ConcurrentHashMap
  * tens of thousands while loading. The result is remembered for the session.
  */
 object LazySeries {
-    private class Hit(val item: Item, val at: Long)
+    /** [plan]/[parts]: Stalker series opened season by season; [parts] = seasons with episodes still to fetch. */
+    private class Hit(
+        val item: Item, val at: Long,
+        val plan: StalkerApi.SeasonPlan? = null, val parts: Map<Int, StalkerApi.SeasonPart> = emptyMap()
+    ) { val partial: Boolean get() = parts.values.any { it.nextPage > 0 } }
+    private val stepLock = Mutex()
 
     private val done = ConcurrentHashMap<String, Hit>()
     private const val MAX_AGE = 30 * 60_000L
@@ -30,8 +37,56 @@ object LazySeries {
     /** Forget everything (new playlist loaded). */
     fun clear() = done.clear()
 
+    private fun fresh(i: Item): Hit? = done[i.id]?.takeIf { System.currentTimeMillis() - it.at < MAX_AGE }
+
+    /** Seasons of an opened series, also those whose episodes are not fetched yet. */
+    fun seasonsOf(i: Item): List<Int> =
+        (full(i).episodes.map { it.season } + (fresh(i)?.parts?.keys ?: emptySet())).distinct().sorted()
+
+    /** Season [season] has episodes that are not fetched yet. */
+    fun hasMore(i: Item, season: Int): Boolean = (fresh(i)?.parts?.get(season)?.nextPage ?: 0) > 0
+
+    /**
+     * Season by season (Apple series page): Stalker series get their season list first and only the episodes of
+     * [want] (or of the first season); the rest follows with [loadMore]. Other sources load as [load]. null = no answer.
+     */
+    suspend fun loadLazy(ctx: Context, i: Item, want: Int?): Item? {
+        if (!isStub(i)) return i
+        if (fresh(i) == null) {
+            val sUrls = StalkerLogic.lazyUrls(i)
+            // Xtream and series combined from several portals: everything at once, as before
+            if (sUrls.size != 1) return load(ctx, i)
+            val plan = withContext(Dispatchers.IO) { StalkerApi.seasonPlan(sUrls[0].first) } ?: return null
+            done[i.id] = Hit(i.copy(episodes = plan.episodes), System.currentTimeMillis(), plan, plan.pending)
+        }
+        val h = fresh(i) ?: return null
+        val target = want?.takeIf { it in h.parts } ?: if (h.item.episodes.isEmpty()) h.parts.keys.minOrNull() else null
+        if (target != null && h.item.episodes.none { it.season == target }) loadMore(ctx, i, target)
+        return full(i).takeIf { it !== i }
+    }
+
+    /** Next part of season [season] (about [StalkerApi.SEASON_STEP] episodes). Returns the series with them; null = no answer. */
+    suspend fun loadMore(ctx: Context, i: Item, season: Int): Item? = stepLock.withLock {
+        val h = fresh(i) ?: return@withLock null
+        val plan = h.plan ?: return@withLock h.item
+        val part = h.parts[season]?.takeIf { it.nextPage > 0 } ?: return@withLock h.item
+        val (eps, np) = withContext(Dispatchers.IO) { StalkerApi.seasonStep(plan, season, part) } ?: return@withLock null
+        val merged = (h.item.episodes + eps).distinctBy { (it.season.toLong() shl 32) or (it.num.toLong() and 0xFFFFFFFFL) }
+            .sortedWith(compareBy({ it.season }, { it.num }))
+        val r = h.item.copy(episodes = merged)
+        done[i.id] = Hit(r, System.currentTimeMillis(), plan, h.parts + (season to np))
+        r
+    }
+
     /** Load episodes. null = the provider does not respond (network, login). */
     suspend fun load(ctx: Context, i: Item): Item? {
+        // Opened season by season before: fetch the remaining seasons (classic page, phone remote)
+        fresh(i)?.takeIf { it.partial }?.let { h ->
+            for (season in h.parts.keys.toList()) {
+                while (hasMore(i, season)) { loadMore(ctx, i, season) ?: return full(i).takeIf { it !== i } }
+            }
+            return full(i)
+        }
         val have = full(i)
         if (have !== i) return have
         // Stalker portal: seasons and episodes via the portal's API

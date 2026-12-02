@@ -68,7 +68,9 @@ internal fun AppleSeries(
     if (need && full == null) {
         LaunchedEffect(item.id, tryNo) {
             failed = false
-            val r = LazySeries.load(ctx, item)
+            // Season by season: the season list and the season to continue (or the first); the rest when it is opened
+            val w = WatchStore.entries.firstOrNull { it.itemId == item.id }?.let { e -> if (e.season > 0) e.season else ResumeLogic.seasonEp(e.title)?.first }
+            val r = LazySeries.loadLazy(ctx, item, w)
             if (r != null) full = r else failed = true
         }
         BackHandler(onBack = onBack)
@@ -105,8 +107,12 @@ private fun AppleSeriesFull(
     LaunchedEffect(item.id) { MetaRepo.extended(ctx, item, needAge = true)?.let { meta = it } }
     val m = meta
     val credits by produceState<Credits?>(null, m?.tmdbId) { val mm = m; if (mm != null && mm.tmdbId > 0) value = CreditsRepo.credits(ctx, mm) }
+    // The series as far as it is loaded: big shows get their seasons one at a time ([LazySeries.loadMore])
+    var cur by remember(item.id) { mutableStateOf(item) }
+    LaunchedEffect(item) { if (item.episodes.size >= cur.episodes.size) cur = item }
+    var seasonBusy by remember(item.id) { mutableStateOf(false) }
 
-    val seasons = remember(item) { item.episodes.map { it.season }.distinct().sorted() }
+    val seasons = remember(cur) { LazySeries.seasonsOf(cur).ifEmpty { cur.episodes.map { it.season }.distinct().sorted() } }
     val resume = WatchStore.entries.firstOrNull { it.itemId == item.id }
     val resumeSE = remember(resume) { resume?.let { r -> if (r.season > 0 || r.ep > 0) r.season to r.ep else ResumeLogic.seasonEp(r.title) } }
     // Back from the player: open at the episode that played last
@@ -114,7 +120,21 @@ private fun AppleSeriesFull(
     val retSE = remember(item.id, retVer) { DetailReturn.take(item.id)?.takeIf { it.first > 0 || it.second > 0 } }
     val startSE = retSE ?: resumeSE
     var season by remember(item.id) { mutableIntStateOf(startSE?.first?.takeIf { it in seasons } ?: seasons.firstOrNull() ?: 1) }
-    val eps = remember(item, season) { item.episodes.filter { it.season == season }.sortedBy { it.num } }
+    val eps = remember(cur, season) { cur.episodes.filter { it.season == season }.sortedBy { it.num } }
+    val more = LazySeries.hasMore(cur, season)
+    fun fetchMore() {
+        if (seasonBusy || !LazySeries.hasMore(cur, season)) return
+        seasonBusy = true
+    }
+    // A season that is not loaded yet: fetch its first part when it is shown; later parts near the end of the row
+    LaunchedEffect(season, seasonBusy, eps.isEmpty()) {
+        // Short pause: moving across the season buttons does not fetch every season on the way
+        if (eps.isEmpty() && LazySeries.hasMore(cur, season) && !seasonBusy) { delay(450); seasonBusy = true }
+        if (seasonBusy) {
+            LazySeries.loadMore(ctx, cur, season)?.let { cur = it }
+            seasonBusy = false
+        }
+    }
     var progVer by remember(item.id) { mutableIntStateOf(0) }
     val progress = remember(item.id, progVer, retVer) { EpProgress.of(ctx, item.id).toMap() }
 
@@ -129,7 +149,7 @@ private fun AppleSeriesFull(
     val copyOpts = remember(copies) { LangVersionsLogic.options(copies) }
     val saved = remember(item.id) { VariantPref.get(ctx, item.id) }
     var prefLang by remember(item.id) { mutableStateOf(saved.second) }
-    val epLangs = remember(item) { item.episodes.flatMap { it.variants }.mapNotNull { it.lang }.distinct().sorted() }
+    val epLangs = remember(cur) { cur.episodes.flatMap { it.variants }.mapNotNull { it.lang }.distinct().sorted() }
     val qCap = remember { PlaybackPrefs.cap(ctx) }
     fun pick(ep: Episode) = pickVariant(ep, saved.first, prefLang, saved.third, qCap)
     val curCopyLang = copyOpts.firstOrNull { o -> o.copies.any { it.id == item.id } }?.lang
@@ -182,7 +202,7 @@ private fun AppleSeriesFull(
                         Text(raw = true, text = item.title, color = Color.White, fontSize = axs(112), lineHeight = axs(104), fontFamily = Bebas, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val facts = listOfNotNull(
                             m?.year?.take(4) ?: item.year?.toString(),
-                            if (seasons.size > 1) "${seasons.size} seasons" else "${item.episodes.size} episodes",
+                            if (seasons.size > 1) "${seasons.size} seasons" else "${cur.episodes.size}${if (more) "+" else ""} episodes",
                             m?.genres?.firstOrNull(),
                             m?.age?.takeIf { it.isNotBlank() },
                             m?.score()?.takeIf { it > 0 }?.let { "★ " + String.format(java.util.Locale.US, "%.1f", it) }
@@ -193,15 +213,15 @@ private fun AppleSeriesFull(
                         }
                         Row(Modifier.padding(top = ax(6)), horizontalArrangement = Arrangement.spacedBy(ax(16)), verticalAlignment = Alignment.CenterVertically) {
                             val rs = resumeSE
-                            val rEp = rs?.let { (s, n) -> item.episodes.firstOrNull { it.season == s && it.num == n } }
-                            if (resume != null && rEp != null) {
-                                val label = (if (resume.next) "Play" else "Resume") + " S${rEp.season} E${rEp.num}"
+                            val rEp = rs?.let { (s, n) -> cur.episodes.firstOrNull { it.season == s && it.num == n } }
+                            if (resume != null && (rEp != null || rs != null)) {
+                                val label = (if (resume.next) "Play" else "Resume") + (rs?.let { " S${it.first} E${it.second}" } ?: "")
                                 ApButton(label, primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(playFocus)) {
                                     val t = WatchStore.target(ctx, item, resume)
                                     onPlay(item, t.first, t.second, resume.pos)
                                 }
                             } else {
-                                val first = item.episodes.minWithOrNull(compareBy({ it.season }, { it.num }))
+                                val first = cur.episodes.minWithOrNull(compareBy({ it.season }, { it.num }))
                                 ApButton(first?.let { "Play S${it.season} E${it.num}" } ?: "Play", primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(playFocus)) {
                                     first?.let { playEp(it, fromStart = true) }
                                 }
@@ -244,7 +264,8 @@ private fun AppleSeriesFull(
                     } else Box(Modifier.weight(1f)) {
                         Text(raw = true, text = if (seasons.firstOrNull()?.let { it > 0 } == true) "Season ${seasons.first()}" else "Episodes", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold)
                     }
-                    val shown = if (focusedEp >= 0) "Episode ${focusedEp + 1} of ${eps.size}" else "${eps.size} episodes"
+                    val total = eps.size.toString() + if (more) "+" else ""
+                    val shown = if (eps.isEmpty() && seasonBusy) "Loading episodes…" else if (focusedEp >= 0) "Episode ${focusedEp + 1} of $total" else "$total episodes"
                     Text(raw = true, text = shown, color = Color(0x99FFFFFF), fontSize = axs(20), maxLines = 1)
                 }
             }
@@ -255,7 +276,8 @@ private fun AppleSeriesFull(
                         val k = ResumeLogic.key(ep.season, ep.num)
                         ApEpisodeCard(
                             ep, em, m?.backdrop ?: item.logo, progress[k],
-                            onFocus = { focusedEp = i },
+                            // Near the end of what is loaded: fetch the next part of the season
+                            onFocus = { focusedEp = i; if (i >= eps.size - 4) fetchMore() },
                             onToggleSeen = {
                                 val seen = progress[k]?.done == true
                                 EpProgress.mark(ctx, item.id, listOf(k), !seen)
@@ -263,6 +285,14 @@ private fun AppleSeriesFull(
                                 progVer++
                             }
                         ) { playEp(ep) }
+                    }
+                    if (more || (eps.isEmpty() && seasonBusy)) item(key = "more") {
+                        Box(Modifier.width(ax(400)).height(ax(225)).clip(RoundedCornerShape(ax(16))).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(12))) {
+                                Spinner(Color.White, Modifier.size(ax(36)))
+                                Text(raw = true, text = "Loading more episodes…", color = Color(0xB3FFFFFF), fontSize = axs(18))
+                            }
+                        }
                     }
                 }
             }

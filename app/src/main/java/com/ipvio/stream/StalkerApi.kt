@@ -556,8 +556,8 @@ object StalkerApi {
         return done(null)
     }
 
-    /** Episodes of [ref] read as [type] ("series"/"vod"). null = no answer; [trace] gets a masked summary. */
-    private fun episodesOf(s: Session, src: StalkerLogic.Source, ref: StalkerLogic.SeriesRef, type: String, trace: MutableList<String>): List<Episode>? {
+    /** Collects the episodes of one series (shared by the full load and the season-by-season load). */
+    private class EpCollector(val src: StalkerLogic.Source, val ref: StalkerLogic.SeriesRef, val type: String) {
         val seen = HashSet<Long>()
         val out = ArrayList<Episode>()
 
@@ -593,8 +593,20 @@ object StalkerApi {
             }
             return false
         }
+    }
 
-        val base = "&movie_id=${enc(ref.id)}&category=${enc(ref.cat)}&fav=0&sortby=added&hd=0&not_ended=0"
+    private fun seriesBase(ref: StalkerLogic.SeriesRef) = "&movie_id=${enc(ref.id)}&category=${enc(ref.cat)}&fav=0&sortby=added&hd=0&not_ended=0"
+
+    /**
+     * Episodes of [ref] read as [type] ("series"/"vod"). null = no answer; [trace] gets a masked summary.
+     * With [pending] the seasons that need their own requests are not fetched: they are put there (season → part).
+     */
+    private fun episodesOf(
+        s: Session, src: StalkerLogic.Source, ref: StalkerLogic.SeriesRef, type: String, trace: MutableList<String>,
+        pending: MutableMap<Int, SeasonPart>? = null
+    ): List<Episode>? {
+        val c = EpCollector(src, ref, type)
+        val base = seriesBase(ref)
         val level1 = ArrayList<JSONObject>()
         val ok = paged(s, type, "$base&season_id=0&episode_id=0", 600, {}) { level1.add(it) }
         trace.add("$type: " + if (!ok) "no answer ($note)" else "${level1.size} entries" + (level1.firstOrNull()?.let { " e.g. " + StalkerLink.mask(shape(it), src.mac, s.token) } ?: ""))
@@ -604,21 +616,106 @@ object StalkerApi {
             idx++
             val f = fields(o)
             val season = if (level1.size == 1 && !isSeason(o)) 1 else StalkerLogic.seasonNumber(f, idx)
-            if (fill(o, season, idx)) continue
-            // Season without own episodes: fetch its episodes individually
+            if (c.fill(o, season, idx)) continue
+            // Season without own episodes: fetch its episodes individually (or later, season by season)
             val sid = o.opt("id")?.toString()?.trim().orEmpty()
             if (sid.isEmpty()) continue
+            if (pending != null) { pending.putIfAbsent(season, SeasonPart(sid, 1, 0)); continue }
             var k = 0
             var first: JSONObject? = null
             paged(s, type, "$base&season_id=${enc(sid)}&episode_id=0", 1000, {}) { e ->
                 k++
                 if (first == null) first = e
-                fill(e, season, k, sid)
+                c.fill(e, season, k, sid)
             }
             if (idx == 1) trace.add("season 1: $k entries" + (first?.let { " e.g. " + StalkerLink.mask(shape(it), src.mac, s.token) } ?: " ($note)"))
         }
-        out.sortWith(compareBy({ it.season }, { it.num }))
-        return out
+        c.out.sortWith(compareBy({ it.season }, { it.num }))
+        return c.out
+    }
+
+    /** A season that still needs requests: portal season id, next page (0 = complete), entries fetched so far. */
+    data class SeasonPart(val sid: String, val nextPage: Int, val fetched: Int)
+
+    /** Series opened season by season: the episodes known right away and the seasons still to fetch. */
+    class SeasonPlan(val url: String, val type: String, val episodes: List<Episode>, val pending: Map<Int, SeasonPart>)
+
+    /** Episodes per step when a season is fetched in parts (a portal page holds about 14). */
+    const val SEASON_STEP = 120
+
+    /**
+     * Like [episodeList], but seasons that need their own requests are not fetched yet (big shows with many seasons
+     * open in one request). null = portal does not answer.
+     */
+    fun seasonPlan(url: String): SeasonPlan? {
+        lastSeriesDetail = ""
+        val trace = ArrayList<String>()
+        val ref = StalkerLogic.seriesRef(url) ?: return null.also { lastSeriesDetail = "bad series address" }
+        val src = sourceOf(ref.key) ?: return null.also { lastSeriesDetail = "portal login not found" }
+        val types = if (ref.mode == "v") listOf("vod", "series") else listOf("series", "vod")
+        for (attempt in 0 until 2) {
+            val s = runCatching { login(src, force = attempt > 0) }.getOrNull()
+                ?: return null.also { lastSeriesDetail = "login failed ($note)" }
+            var rejected = false
+            for (type in types) {
+                val pend = LinkedHashMap<Int, SeasonPart>()
+                val l = episodesOf(s, src, ref, type, trace, pend)
+                if (l != null && (l.isNotEmpty() || pend.isNotEmpty())) return SeasonPlan(url, type, l, pend)
+                if (note == "Authorization failed") { rejected = true; break }
+            }
+            if (!rejected) break
+        }
+        lastSeriesDetail = trace.joinToString(" | ").take(500)
+        return null
+    }
+
+    /**
+     * Next step of one season of [plan]: up to [SEASON_STEP] episodes from [part]'s next page.
+     * Returns the episodes and the updated part (nextPage 0 = season complete); null = portal does not answer.
+     */
+    fun seasonStep(plan: SeasonPlan, season: Int, part: SeasonPart): Pair<List<Episode>, SeasonPart>? {
+        if (part.nextPage <= 0) return emptyList<Episode>() to part
+        val ref = StalkerLogic.seriesRef(plan.url) ?: return null
+        val src = sourceOf(ref.key) ?: return null
+        for (attempt in 0 until 2) {
+            val s = runCatching { login(src, force = attempt > 0) }.getOrNull() ?: return null
+            val c = EpCollector(src, ref, plan.type)
+            var k = part.fetched
+            val next = pagedFrom(s, plan.type, seriesBase(ref) + "&season_id=${enc(part.sid)}&episode_id=0", part.nextPage, SEASON_STEP) { e ->
+                k++
+                c.fill(e, season, k, part.sid)
+            }
+            if (next < 0) { if (note == "Authorization failed" && attempt == 0) continue; return null }
+            c.out.sortBy { it.num }
+            return c.out to part.copy(nextPage = next, fetched = k)
+        }
+        return null
+    }
+
+    /**
+     * Pages from [fromPage] until about [maxItems] entries are read. Returns the next page to read, 0 when the list
+     * is complete, -1 when the portal did not answer at all.
+     */
+    private fun pagedFrom(s: Session, type: String, extra: String, fromPage: Int, maxItems: Int, each: (JSONObject) -> Unit): Int {
+        var page = fromPage
+        var got = 0
+        var lastFirst: String? = null
+        while (true) {
+            val o = js(s.src, StalkerLogic.api(s.endpoint, type, "get_ordered_list", "$extra&p=$page"), s.token) as? JSONObject
+                ?: return if (got > 0) page else -1
+            val a = o.optJSONArray("data")
+            if (a == null || a.length() == 0) return 0
+            val first = a.optJSONObject(0)?.let { it.opt("id")?.toString() ?: it.opt("name")?.toString() }
+            if (first != null && first == lastFirst) return 0
+            lastFirst = first
+            val total = o.optInt("total_items", 0)
+            val per = o.optInt("max_page_items", 14).coerceAtLeast(1)
+            val pages = if (total > 0) ((total + per - 1) / per).coerceIn(1, 800) else 800
+            for (i in 0 until a.length()) { a.optJSONObject(i)?.let { each(it); got++ } }
+            page++
+            if (page > pages) return 0
+            if (got >= maxItems) return page
+        }
     }
 
     /** Short form of a portal entry for [lastSeriesDetail]: the fields that decide how it is read. */

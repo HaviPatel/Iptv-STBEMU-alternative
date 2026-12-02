@@ -335,3 +335,12 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: watch a movie from two categories (e.g. Hindi and Hindi dub): Continue watching shows it once. Hold OK on it: it is gone, no copy appears. Move down to the rows: the hero text fades, nothing overlaps the top bar. All rows show posters.
 - Status: not device tested.
 
+### B-042 Apple series page: Stalker series load season by season
+
+- Expected: with "Apple-style home" on, a Stalker series whose seasons need their own requests opens with its season list and only the season to continue (or the first season). Moving onto another season loads it after a short pause ("Loading episodes…"); a long season loads about 120 episodes at a time, the next part when the focus nears the end of the row ("Loading more episodes…"). The classic page and the phone remote still load every episode (they finish a series opened season by season). In Apple mode the player loads only the playing season.
+- Marker: `val r = LazySeries.loadLazy(ctx, item, w)` in `app/src/main/java/com/ipvio/stream/AppleSeries.kt`
+- Marker: `fun seasonStep(plan: SeasonPlan, season: Int, part: SeasonPart): Pair<List<Episode>, SeasonPart>?` in `app/src/main/java/com/ipvio/stream/StalkerApi.kt`
+- Test steps: open a big series (e.g. Bigg Boss): the page opens quickly with all season buttons. Move to another season: after a moment its episodes show. In a long season, move right to the end: more episodes load. Play an episode, Back: same season. Turn the Apple look off and open the series: all episodes load as before.
+- Limit: next-episode autoplay in the player stays inside the loaded season.
+- Status: not device tested. No JVM test: the paging talks to the portal (network); covered by the device steps above.
+

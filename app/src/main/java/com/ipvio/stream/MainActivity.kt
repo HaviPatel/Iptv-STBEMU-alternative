@@ -553,7 +553,8 @@ private fun AppContent() {
                 val seriesItem by produceState(seriesBase, seriesBase) {
                     value = seriesBase
                     val b = seriesBase
-                    if (b != null && LazySeries.isStub(b)) LazySeries.load(ctx, b)?.let { value = it }
+                    // Apple style: only the season that plays (big shows load season by season); classic: all episodes
+                    if (b != null && LazySeries.isStub(b)) (if (General.appleHome) LazySeries.loadLazy(ctx, b, p.season.takeIf { it > 0 }) else LazySeries.load(ctx, b))?.let { value = it }
                 }
                 // New start from outside (e.g. reminder "Switch") during playback: rebuild the player
                 key(p) {
