@@ -402,3 +402,53 @@ private fun ApCard(item: Item, wide: Boolean, sub: String?, progress: Float, mod
         }
     }
 }
+
+/** Colours of the profile circles (prototype Profiles.dc.html), one per profile slot. */
+private val PROFILE_COLORS = listOf(Color(0xFF7F77DD), Color(0xFF1D9E75), Color(0xFFEF9F27), Color(0xFFD85A30), Color(0xFF378ADD))
+
+/** Apple-style "Who's watching?": [start] = index of the active profile (gets [first] focus), [pick] = profile id. */
+@Composable
+internal fun ApProfilePicker(start: Int, first: FocusRequester, pick: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    Box(Modifier.fillMaxSize().background(Color(0xFF0B0D12))) {
+        Text(raw = true, text = "IPVIO", color = Color.White, fontSize = axs(30), fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = ax(96), top = ax(56)))
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(72))) {
+            Text(raw = true, text = "Who's watching?", color = Color.White, fontSize = axs(64), fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(ax(64)), verticalAlignment = Alignment.Top) {
+                Profiles.list.forEachIndexed { i, p ->
+                    var f by remember { mutableStateOf(false) }
+                    val s by animateFloatAsState(if (f) 1.06f else 1f, label = "approf")
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(22))) {
+                        Box(
+                            Modifier.size(ax(244)).graphicsLayer { scaleX = s; scaleY = s }
+                                .border(if (f) ax(6) else 0.dp, Color.White, CircleShape).padding(ax(12))
+                                .clip(CircleShape).background(PROFILE_COLORS[p.id.mod(PROFILE_COLORS.size)])
+                                .then(if (i == start) Modifier.focusRequester(first) else Modifier)
+                                .onFocusChanged { f = it.isFocused }
+                                .clickable { pick(p.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(raw = true, text = Profiles.displayName(p).take(1).uppercase(), color = Color.White, fontSize = axs(96), fontWeight = FontWeight.Bold)
+                        }
+                        Text(raw = true, text = Profiles.displayName(p), color = if (f) Color.White else Color(0xBFFFFFFF), fontSize = axs(30), fontWeight = if (f) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                if (Profiles.list.size < Profiles.MAX) {
+                    var f by remember { mutableStateOf(false) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(22))) {
+                        Box(
+                            Modifier.size(ax(244)).padding(ax(12)).clip(CircleShape)
+                                .background(if (f) Color(0x33FFFFFF) else Color.Transparent)
+                                .border(ax(2), Color(0x73FFFFFF), CircleShape)
+                                .onFocusChanged { f = it.isFocused }
+                                .clickable { Profiles.add(ctx) },
+                            contentAlignment = Alignment.Center
+                        ) { AppIcon(AIcon.Plus, Color.White, size = ax(64)) }
+                        Text(raw = true, text = "Add profile", color = if (f) Color.White else Color(0xBFFFFFFF), fontSize = axs(30), fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+            }
+            Text(raw = true, text = "Each profile keeps its own history, recommendations and My list.", color = Color(0x8CFFFFFF), fontSize = axs(22))
+        }
+    }
+}

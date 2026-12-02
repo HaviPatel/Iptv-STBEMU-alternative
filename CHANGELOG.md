@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Categories (Apple-style): Apple look for the category list and a 6-column poster grid; a "See all" tile opens the whole category (B-038). Not device tested yet
+- Profiles (Apple-style): "Who's watching?" with big coloured circles and "Add profile" (B-039). Not device tested yet
 - Settings (Apple-style): six plain sections (Profiles, Language, Subtitles, Parental controls, Updates, Advanced); Advanced is behind the parental PIN when one is set and opens every classic setting (B-037). Not device tested yet
 - TV guide (Apple-style): white focus, lighter shows on now, red now line (B-035). Not device tested yet
 - Search (Apple-style): simple screen with a big keyboard, Space and Delete (hold to clear), voice search, recently searched, popular titles and one grid of results, including the provider search (B-036). Not device tested yet

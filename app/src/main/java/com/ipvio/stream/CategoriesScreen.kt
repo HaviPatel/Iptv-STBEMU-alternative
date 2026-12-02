@@ -110,6 +110,8 @@ fun CategoriesScreen(
 ) {
     val ctx = LocalContext.current
     CatPrefs.init(ctx)
+    // Apple style: same lists and keys, Apple look; always the list with the poster grid (no tile view)
+    val apple = General.appleHome
     var mode by remember { mutableIntStateOf(if (AppSettings.ipvioFilter && req.ipvio.isNotEmpty()) 0 else 1) }
     var az by remember { mutableStateOf(false) }
     val area = req.area
@@ -155,15 +157,15 @@ fun CategoriesScreen(
     var bgItem by remember { mutableStateOf<Item?>(null) }
     LaunchedEffect(Unit) { if (!restoring) runCatching { firstFocus.requestFocus() } }
 
-    Box(Modifier.fillMaxSize().background(Bg)) {
-        if (CatPrefs.listView) {
+    Box(Modifier.fillMaxSize().background(if (apple) ApBg else Bg)) {
+        if (CatPrefs.listView && !apple) {
             bgItem?.let { MetaRepo.cached(it)?.backdrop }?.let {
                 AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.25f)
             }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Bg.copy(alpha = .97f), Bg.copy(alpha = .6f)))))
         }
         Column(Modifier.fillMaxSize().sidebarPad().padding(horizontal = 32.dp, vertical = DS.PageY)) {
-            Text(req.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text(req.title, color = Color.White, fontSize = if (apple) axs(44) else 28.sp, fontWeight = if (apple) FontWeight.Bold else FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
             Box(Modifier.onFocusChanged { inPills = it.hasFocus }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -184,8 +186,8 @@ fun CategoriesScreen(
                         DropdownPill("Sortierung", sorts[if (az) 1 else 0], sorts, if (az) 1 else 0, icon = FIcon.Sort) { az = it == 1 }
                     }
                     val views = listOf("Liste", "Kacheln")
-                    DropdownPill("Ansicht", views[if (CatPrefs.listView) 0 else 1], views, if (CatPrefs.listView) 0 else 1, icon = FIcon.View) { CatPrefs.set(ctx, it == 0) }
-                    if (CatPrefs.listView) {
+                    if (!apple) DropdownPill("Ansicht", views[if (CatPrefs.listView) 0 else 1], views, if (CatPrefs.listView) 0 else 1, icon = FIcon.View) { CatPrefs.set(ctx, it == 0) }
+                    if (CatPrefs.listView && !apple) {
                         val pr = listOf(0, 4, 5, 6, 7)
                         val prl = pr.map { if (it == 0) "Auto (5)" else "$it" }
                         val pi = pr.indexOf(General.perRow).let { if (it < 0) 0 else it }
@@ -210,7 +212,7 @@ fun CategoriesScreen(
                     }
                 } else null
                 val title = if (openFolder != null) req.title + "  ·  " + openFolder.prefix else req.title
-                if (CatPrefs.listView) ListMode(title, entries, catSort, firstFocus, pillFocus, pickOrOpen, onOpen, onMove, mode == 1) { bgItem = it }
+                if (CatPrefs.listView || apple) ListMode(title, entries, catSort, firstFocus, pillFocus, pickOrOpen, onOpen, onMove, mode == 1) { bgItem = it }
                 else TileMode(entries, catSort, firstFocus, pickOrOpen)
             }
         }
@@ -339,7 +341,7 @@ private fun ListMode(
         }
     }
     Row(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.width(250.dp).fillMaxHeight(), state = catState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        LazyColumn(Modifier.width(if (General.appleHome) ax(360) else 250.dp).fillMaxHeight(), state = catState, verticalArrangement = Arrangement.spacedBy(if (General.appleHome) ax(4) else 3.dp)) {
             itemsIndexed(entries, key = { i, e -> rowKeys.getOrElse(i) { e.first + "#" + i } }) { i, e ->
                 var moveMenu by remember { mutableStateOf(false) }
                 val all = if (isTopEntry(e.first)) e.second else StalkerMore.withAdded(e.first, e.second)
@@ -389,7 +391,7 @@ private fun ListMode(
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp).onFocusChanged { inPreview = it.hasFocus }) {
             // Grid: 2 rows with large covers (default 5 columns = 10 titles), columns adjustable in the "View" button
-            val cols = if (General.perRow > 0) General.perRow.coerceIn(3, 7) else 5
+            val cols = if (General.appleHome) 6 else if (General.perRow > 0) General.perRow.coerceIn(3, 7) else 5
             val gap = 14.dp
             val byWidth = (maxWidth - gap * (cols - 1)) / cols
             val posterW = minOf(byWidth, ((maxHeight - gap - 48.dp) / 2f) / 1.5f)
@@ -403,7 +405,23 @@ private fun ListMode(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     itemsIndexed(prev) { i, item ->
-                        RowPosterCard(
+                        if (General.appleHome) ApGridCard(
+                            item,
+                            Modifier.onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && i < cols) {
+                                    runCatching { pillFocus.requestFocus() }; true
+                                } else if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft && i % cols == 0 && ev.nativeKeyEvent.repeatCount == 0) {
+                                    backToCategory(); true
+                                } else false
+                            }.onFocusChanged {
+                                if (it.hasFocus) {
+                                    focusedItem = item; onFocusItem(item)
+                                    CatMemory.item[title + "|" + cur.first] = i
+                                }
+                            }
+                                .then(if (i == restoreIdx && i != 0) Modifier.focusRequester(restoreReq) else Modifier)
+                                .then(if (i == 0) Modifier.focusRequester(firstPreview) else Modifier)
+                        ) { CatMemory.restore[title] = true; onOpen(item) } else RowPosterCard(
                             item, posterW,
                             Modifier.onPreviewKeyEvent { ev ->
                                 if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && i < cols) {
@@ -422,8 +440,58 @@ private fun ListMode(
                             overlay = if (i % cols >= cols / 2) 2 else 1
                         ) { CatMemory.restore[title] = true; onOpen(item) }
                     }
+                    // Apple style: the preview shows the newest titles; the last tile opens the whole category
+                    if (General.appleHome) item(key = "seeall") {
+                        val all = if (isTopEntry(cur.first)) cur.second else StalkerMore.withAdded(cur.first, cur.second)
+                        val total = StalkerMore.total(ctx, cur.first, setOfNotNull(cur.second.firstOrNull()?.kind)) ?: all.size
+                        ApSeeAllTile(total) { onPick(cur.first, all, sortFor(cur.first, sort)) }
+                    }
                 }
             }
+        }
+    }
+}
+
+/** Apple-style poster in the category grid: rounded, white ring when focused, title and year below. */
+@Composable
+private fun ApGridCard(item: Item, modifier: Modifier, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val m = rememberMeta(item)
+    val sc by androidx.compose.animation.core.animateFloatAsState(if (f) 1.06f else 1f, label = "apgrid")
+    val shape = RoundedCornerShape(ax(16))
+    Column(verticalArrangement = Arrangement.spacedBy(ax(10))) {
+        Box(
+            modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .graphicsLayer { scaleX = sc; scaleY = sc; shadowElevation = if (f) 30f else 0f; this.shape = shape }
+                .clip(shape).background(Color(0xFF1B1E26))
+                .border(if (f) ax(4) else 0.dp, Color.White, shape)
+                .onFocusChanged { f = it.isFocused }
+                .clickable(onClick = onClick)
+        ) {
+            val url = m?.poster ?: item.logo
+            if (url != null) ArtImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(raw = true, text = item.title, color = Color.White, fontSize = axs(20), fontWeight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.align(Alignment.Center).padding(ax(14)))
+        }
+        Text(raw = true, text = item.title, color = if (f) Color.White else Color(0xD9FFFFFF), fontSize = axs(19), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        (m?.year?.take(4) ?: item.year?.toString())?.let { Text(raw = true, text = it, color = Color(0x99FFFFFF), fontSize = axs(16), maxLines = 1) }
+    }
+}
+
+/** Last tile of the preview grid: opens the whole category. */
+@Composable
+private fun ApSeeAllTile(total: Int, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(ax(16))
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape)
+            .background(if (f) Color.White else Color(0x14FFFFFF))
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(8))) {
+            Text(raw = true, text = "See all", color = if (f) Color.Black else Color.White, fontSize = axs(26), fontWeight = FontWeight.Bold)
+            Text(raw = true, text = "$total titles", color = if (f) Color(0x99000000) else Color(0x99FFFFFF), fontSize = axs(18))
         }
     }
 }
@@ -433,6 +501,15 @@ private fun CatListRow(
     name: String, count: Int, selected: Boolean, modifier: Modifier,
     onFocus: () -> Unit, onRight: () -> Unit, onMenu: (() -> Unit)? = null, floating: Boolean = false, onClick: () -> Unit
 ) {
+    if (General.appleHome) {
+        // Same keys as below, Apple look (like the Live TV categories)
+        ApLiveCatRow(
+            if (isTopEntry(name)) Lang.tr(name) else name, if (floating) -1 else count, selected,
+            modifier.then(if (onMenu != null && !floating) Modifier.favKeys(onMenu) else Modifier),
+            onFocus, onRight, onFav = {}, raw = true, floating = floating, onClick = onClick
+        )
+        return
+    }
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusS)
     Row(

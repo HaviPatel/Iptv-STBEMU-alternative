@@ -227,6 +227,8 @@ fun ProfilePicker(onPick: (Int) -> Unit) {
         delay(150)
         repeat(8) { if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; delay(80) }
     }
+    // Apple style (prototype Profiles.dc.html): big coloured circles; same pick, PIN and focus as below
+    if (General.appleHome) { ApProfilePicker(start, first, pick); return }
     Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(36.dp)) {
             Text("Wer schaut?", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)

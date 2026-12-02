@@ -306,3 +306,17 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open Settings: move through the sections, the right side follows. Language: change "Movie language" to Hindi; open a movie that has Hindi and English copies: Hindi is chosen. Subtitles: turn on, play a movie with subtitles: they show. Advanced with a PIN set: the PIN pad shows; a wrong PIN shows a message; the right PIN opens it. "All settings" opens the classic settings; Back returns to the simple page.
 - Status: not device tested.
 
+### B-038 Apple-style categories page with "See all"
+
+- Expected: with "Apple-style home" on, the categories page of Movies and Series shows the category list in the Apple look and a 6-column poster grid with title and year. The last tile "See all" (with the number of titles) opens the whole category. Filter and sorting stay; the view and column choices are hidden (always the list with posters). Menu key / long OK on a provider category still moves it or makes it private.
+- Marker: `if (General.appleHome) item(key = "seeall") {` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Test steps: open Movies: categories with posters on the right. Move into the grid; Left from the first column returns to the same category. Go to the last tile "See all 852 titles": OK opens the full list. Long OK on a category: the move menu opens.
+- Status: not device tested.
+
+### B-039 Apple-style "Who's watching?"
+
+- Expected: with "Apple-style home" on and several profiles, the start screen shows big coloured circles with the first letter, the names below, and "Add profile". The active profile is focused. A locked profile still asks for its PIN.
+- Marker: `if (General.appleHome) { ApProfilePicker(start, first, pick); return }` in `app/src/main/java/com/ipvio/stream/Profiles.kt`
+- Test steps: with two profiles, start the app: the circles show, the last used one is focused; OK opens it. "Add profile" adds one.
+- Status: not device tested.
+
