@@ -135,7 +135,7 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
                         }
                         var size by remember { mutableIntStateOf(AppSettings.subSize) }
                         ApRowValue("Text size", "Easier to read from the sofa", listOf("Small", "Normal", "Large", "Extra large", "Huge").getOrElse(size) { "Normal" }) {
-                            size = (size + 1) % AppSettings.SIZES.size
+                            size = (size + 1) % SubStyle.SIZES.size
                             AppSettings.setSub(ctx, size, AppSettings.subColor, AppSettings.subBg, AppSettings.subEdge)
                         }
                         var sl by remember { mutableStateOf(AppSettings.subLang) }
