@@ -276,3 +276,11 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: play a movie, press OK: the new controls show, focus on play/pause. Left/Right on the timeline seeks; Down from the timeline goes to the buttons. "Audio and subtitles" opens the tracks menu. In a series, next episode plays the next one. Live TV: the classic controls.
 - Status: not device tested.
 
+### B-034 Apple-style Live TV: categories, channel rows, live preview
+
+- Expected: with "Apple-style home" on, Live TV shows the categories on the left (Favorites, All channels, the genres, then TV guide and channel search, recordings and own lists, then the provider categories, then playlists, multi view and "New channel list"), the channels in the middle (number, logo, name, what is on, progress) and on the right the live preview with sound while the focus is in the channel list, what is on now and next, and "Watch full screen". It opens on the last used category. Holding OK on a channel opens its menu; Up on the first category goes to the last one.
+- Marker: `if (General.appleHome) { ApLiveCatRow(label, count, selected, modifier, onFocus, onRight, onFav, raw, floating, onClick); return }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `listOf(FAV_CAT, "ALL") + orderedCats.filter { LiveGenre.isGenreKey(it) }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Test steps: open Live TV: All channels (or the last category) is shown. Move into the channels: after a moment the preview plays with sound. "Watch full screen" and OK on a channel start it. Back from the player: the same channel is focused. Hold OK on a channel: the menu opens. Up on Favorites: the last row is focused. Turn "Apple-style home" off: the classic Live TV with "Start".
+- Status: not device tested.
+
