@@ -94,10 +94,13 @@ class SimilarLogicTest {
         assertEquals(LangVersionsLogic.titleKey("War 2"), LangVersionsLogic.titleKey("WAR 2 (2025)"))
     }
 
+    private fun mv(id: String, title: String, group: String) =
+        Item(id, Kind.MOVIE, title, 2024, "u$id", null, group, lang = LangTagLogic.of(group, title, false))
+
     @Test fun versionsFromIndexMatchTheFullScan() {
-        val a = movie("1", "Kalki 2898 AD", "TELUGU MOVIES")
-        val b = movie("2", "Kalki 2898 AD (Hindi)", "HINDI DUB | SOUTH MOVIES")
-        val c = movie("3", "Kalki", "TELUGU MOVIES")
+        val a = mv("1", "Kalki 2898 AD", "TELUGU MOVIES")
+        val b = mv("2", "Kalki 2898 AD (Hindi)", "HINDI DUB | SOUTH MOVIES")
+        val c = mv("3", "Kalki", "TELUGU MOVIES")
         val all = listOf(a, b, c)
         assertEquals(LangVersionsLogic.versions(a, all).map { it.id }, LangVersionsLogic.versionsIn(a, LangVersionsLogic.index(all)).map { it.id })
     }
