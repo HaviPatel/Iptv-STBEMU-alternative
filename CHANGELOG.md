@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- TV guide (Apple-style): white focus, lighter shows on now, red now line (B-035). Not device tested yet
+- Search (Apple-style): simple screen with a big keyboard, Space and Delete (hold to clear), voice search, recently searched, popular titles and one grid of results, including the provider search (B-036). Not device tested yet
 - Live TV (Apple-style): new look for categories, channel rows and the preview side ("Now", "Next", "Watch full screen"); opens on the last used category instead of "Start". Same lists, menus and keys (B-034). Not device tested yet
 - Player (Apple-style): new controls for movies and episodes with the same actions; Live TV and archive keep the classic controls (B-033). Not device tested yet
 - Home (Apple-style): recommendations use the app's own rules: same language as the watched title, shared genres, no kids' titles for grown-up ones, at most two titles of one franchise. TMDB "similar" only adds a bonus. Not device tested yet

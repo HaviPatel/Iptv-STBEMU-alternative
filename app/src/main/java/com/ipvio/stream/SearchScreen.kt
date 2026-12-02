@@ -138,6 +138,8 @@ fun SearchScreen(
     tab: Int, state: LazyListState,
     onOpen: (Item) -> Unit, onBrowse: (BrowseReq) -> Unit, onTab: (Int) -> Unit, onPerson: (PersonRef) -> Unit = {}
 ) {
+    // Apple style (prototype Search.dc.html): the simple search for everyone; the classic screen below otherwise
+    if (General.appleHome) { AppleSearch(tab, onOpen); return }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     // Private categories (T-028) are not searchable; they stay reachable through their own category

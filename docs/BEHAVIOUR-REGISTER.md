@@ -284,3 +284,17 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open Live TV: All channels (or the last category) is shown. Move into the channels: after a moment the preview plays with sound. "Watch full screen" and OK on a channel start it. Back from the player: the same channel is focused. Hold OK on a channel: the menu opens. Up on Favorites: the last row is focused. Turn "Apple-style home" off: the classic Live TV with "Start".
 - Status: not device tested.
 
+### B-035 Apple-style TV guide colours
+
+- Expected: with "Apple-style home" on, the TV guide uses the Apple look: the focused show and channel are white with dark text, shows on now are a lighter glass, the now line is red, no frames. Keys, reminders and archive work as before.
+- Marker: `if (ap) Modifier.background(if (bf) Color.White else if (isNow) lerp(BlockBase, Color.White, .16f)` in `app/src/main/java/com/ipvio/stream/PlayerGuide.kt`
+- Test steps: open the TV guide from Live TV: move across shows; the focused one is white and readable; OK on a later show sets a reminder; OK on a show on now switches to the channel.
+- Status: not device tested.
+
+### B-036 Apple-style search: keyboard, voice, recent, results
+
+- Expected: with "Apple-style home" on, the search tab shows the typed text, an A–Z and 0–9 keyboard, Space and Delete (holding OK on Delete clears everything), "Just say it" (voice search, only when the device has it), recently searched names, popular titles, and one grid of results (movies, series, channels). The provider is searched too for titles not loaded yet. Opening a result saves the search.
+- Marker: `if (General.appleHome) { AppleSearch(tab, onOpen); return }` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
+- Test steps: open Search: the focus is on "A". Type "dri": results appear; "Looking on your provider too…" shows briefly and more titles may appear. Hold OK on Delete: the text is cleared. Open a result, Back: the result is focused again; the name is under "Recently searched".
+- Status: not device tested.
+

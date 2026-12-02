@@ -421,11 +421,13 @@ fun guideCategories(list: List<Item>, all: List<Item>): List<GuideCat> {
 @Composable
 private fun GuideCatRow(c: GuideCat, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onLeft: () -> Unit, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
+    // Apple style (prototype Guide.dc.html): white when focused, light glass when selected, no frames
+    val ap = General.appleHome
+    val shape = RoundedCornerShape(if (ap) 12.dp else DS.RadiusS)
     Row(
         modifier.fillMaxWidth().clip(shape)
-            .background(if (f) RowFocus else if (selected) Accent1.copy(alpha = .18f) else Color.Transparent)
-            .border(if (f) DS.Border else 1.dp, if (f) Accent2 else if (selected) Accent1.copy(alpha = .55f) else Color.Transparent, shape)
+            .background(if (ap) (if (f) Color.White else if (selected) Color(0x24FFFFFF) else Color.Transparent) else if (f) RowFocus else if (selected) Accent1.copy(alpha = .18f) else Color.Transparent)
+            .border(if (f) DS.Border else 1.dp, if (ap) Color.Transparent else if (f) Accent2 else if (selected) Accent1.copy(alpha = .55f) else Color.Transparent, shape)
             .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
             // Left in the categories: close the guide (like Back)
             .onPreviewKeyEvent { ev -> if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft) { onLeft(); true } else false }
@@ -433,11 +435,11 @@ private fun GuideCatRow(c: GuideCat, selected: Boolean, modifier: Modifier, onFo
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (c.icon != null) AppIcon(c.icon, if (c.icon == AIcon.Star) DS.Gold else if (selected) Accent1 else Muted, size = 15.dp)
+        if (c.icon != null) AppIcon(c.icon, if (c.icon == AIcon.Star) DS.Gold else if (ap && f) Color.Black else if (selected) (if (ap) Color.White else Accent1) else Muted, size = 15.dp)
         // Provider names stay as they are; the app's own labels are translated
-        Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        Text(c.name, color = if (ap && f) Color.Black else Color.White, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), raw = c.icon == null || c.icon == AIcon.Lists)
-        Text(raw = true, text = c.items.size.toString(), color = Muted, fontSize = 13.sp)
+        Text(raw = true, text = c.items.size.toString(), color = if (ap && f) Color(0x99000000) else Muted, fontSize = 13.sp)
     }
 }
 
@@ -486,20 +488,20 @@ private fun GuideDetailPanel(e: EpgEntry?, ch: Item?, nowSec: Long, modifier: Mo
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    status, color = if (isNow) OnAccent else Tok.TextMid, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(if (isNow) Accent1 else Color(0x2EFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp)
+                    status, color = if (isNow) (if (General.appleHome) Color.White else OnAccent) else Tok.TextMid, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.clip(RoundedCornerShape(DS.RadiusXs)).background(if (isNow) (if (General.appleHome) Color(0xFFE24B4A) else Accent1) else Color(0x2EFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp)
                 )
                 Text(raw = true, text = ch.title, color = PT.T2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(raw = true, text = "·  ${hhmm(e.start)} – ${hhmm(e.end)}", color = PT.T2, fontSize = 13.sp, style = TNUM, maxLines = 1)
                 Text("·  ${(e.end - e.start) / 60} Min", color = PT.T2, fontSize = 13.sp, maxLines = 1)
                 if (Reminders.isSet(ch.id, e.start)) AppIcon(AIcon.Bell, Accent2, size = 14.dp)
             }
-            Text(raw = true, text = e.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(raw = true, text = e.title, color = Color.White, fontSize = if (General.appleHome) 26.sp else 22.sp, fontWeight = if (General.appleHome) FontWeight.Bold else FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (isNow) {
                 val frac = ((nowSec - e.start).toFloat() / (e.end - e.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50)).background(DS.Overlay3)) {
-                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Accent1))
+                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(if (General.appleHome) Color.White else Accent1))
                     }
                     Text("noch ${((e.end - nowSec) / 60).coerceAtLeast(0)} Min", color = Accent2, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = TNUM)
                 }
@@ -556,11 +558,12 @@ private fun GuideRow(
     // hasFocus is true for the row's channel cell and for every show block in it
     Row(Modifier.height(rowH).padding(vertical = 3.dp).onFocusChanged { if (it.hasFocus) onRowHasFocus() }) {
         var f by remember { mutableStateOf(false) }
-        val shape = RoundedCornerShape(DS.RadiusS)
+        val ap = General.appleHome
+        val shape = RoundedCornerShape(if (ap) 14.dp else DS.RadiusS)
         Row(
             Modifier.focusRequester(cellReq).width(208.dp).fillMaxHeight().padding(end = 8.dp).clip(shape)
-                .background(if (f) Accent1.copy(alpha = .30f) else if (current) DS.Overlay2 else Color(0x12FFFFFF))
-                .border(if (f) DS.Border else 1.dp, if (f) Accent1 else Color(0x0FFFFFFF), shape)
+                .background(if (ap) (if (f) Color.White else if (current) Color(0x24FFFFFF) else Color(0x0FFFFFFF)) else if (f) Accent1.copy(alpha = .30f) else if (current) DS.Overlay2 else Color(0x12FFFFFF))
+                .border(if (f) DS.Border else 1.dp, if (ap) Color.Transparent else if (f) Accent1 else Color(0x0FFFFFFF), shape)
                 .onFocusChanged {
                     f = it.isFocused
                     if (it.isFocused) {
@@ -579,7 +582,7 @@ private fun GuideRow(
                 if (ch.logo != null) AsyncImage(ch.logo, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
             }
             Text(
-                ch.title, color = Color.White, fontSize = 14.sp,
+                ch.title, color = if (ap && f) Color.Black else Color.White, fontSize = 14.sp,
                 fontWeight = if (current || f) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }
@@ -602,17 +605,19 @@ private fun GuideRow(
                     val dw = if (bf) maxOf(w, 200f) else w
                     val frac = if (isNow) ((nowSec - e.start).toFloat() / (e.end - e.start)).coerceIn(0f, 1f) else 0f
                     val req = blockReqs.getOrPut(e.start) { FocusRequester() }
-                    val blockShape = RoundedCornerShape(DS.RadiusS)
+                    val blockShape = RoundedCornerShape(if (ap) 14.dp else DS.RadiusS)
                     Box(
                         Modifier.offset(x = x.dp).zIndex(if (bf) 2f else 0f).width(dw.dp).fillMaxHeight().clip(blockShape)
                             .then(
+                                // Apple style: the selected show is white (opaque, it lies over its neighbours), on now a lighter glass
+                                if (ap) Modifier.background(if (bf) Color.White else if (isNow) lerp(BlockBase, Color.White, .16f) else if (past && !inArchive) BlockPast else lerp(BlockBase, Color.White, .06f))
                                 // All fields opaque (round 14): the selected show becomes wider and lies over its neighbors –
                                 // semi-transparent, the texts of short shows would overlap
-                                if (bf) Modifier.background(Brush.horizontalGradient(listOf(lerp(BlockBase, Accent1, .62f), lerp(BlockBase, Accent1, .42f))))
+                                else if (bf) Modifier.background(Brush.horizontalGradient(listOf(lerp(BlockBase, Accent1, .62f), lerp(BlockBase, Accent1, .42f))))
                                 else if (isNow) Modifier.background(lerp(BlockBase, Accent1, .16f))
                                 else Modifier.background(if (past && !inArchive) BlockPast else BlockBase)
                             )
-                            .border(if (bf) 2.dp else 1.dp, if (bf) Accent1 else if (isNow) lerp(BlockBase, Accent1, .40f) else BlockLine, blockShape)
+                            .border(if (bf) 2.dp else 1.dp, if (ap) Color.Transparent else if (bf) Accent1 else if (isNow) lerp(BlockBase, Accent1, .40f) else BlockLine, blockShape)
                             .focusRequester(req)
                             .onPreviewKeyEvent { ev ->
                                 // Seek keys: one day back/forward (quickly to older shows in the archive)
@@ -665,25 +670,26 @@ private fun GuideRow(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
-                        if (reminded) AppIcon(AIcon.Bell, if (bf) Color.White else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
-                        if (inArchive && dw >= 30f) AppIcon(AIcon.Catchup, if (bf) Color.White else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
+                        val onBlock = if (ap && bf) Color.Black else Color.White
+                        if (reminded) AppIcon(AIcon.Bell, if (bf) onBlock else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
+                        if (inArchive && dw >= 30f) AppIcon(AIcon.Catchup, if (bf) onBlock else Accent2, Modifier.align(Alignment.TopEnd), 13.dp)
                         // Design: title on top, time below
                         if (dw >= 44f) Column {
                             if (dw >= 72f) Text(
-                                e.title, color = if (past && !inArchive && !bf) Color(0xFF9AA0B2) else Color.White,
+                                e.title, color = if (past && !inArchive && !bf) Color(0xFF9AA0B2) else onBlock,
                                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, raw = true
                             )
                             Text(
-                                raw = true, text = hhmm(e.start) + " – " + hhmm(e.end), color = if (bf) Color(0xE6FFFFFF) else Muted,
+                                raw = true, text = hhmm(e.start) + " – " + hhmm(e.end), color = if (bf) onBlock.copy(alpha = .75f) else Muted,
                                 fontSize = 13.sp, style = TNUM, maxLines = 1
                             )
                         }
-                        if (isNow) Box(Modifier.align(Alignment.BottomStart).height(3.dp).width((dw * frac).dp).background(if (bf) Color.White else Accent1))
+                        if (isNow) Box(Modifier.align(Alignment.BottomStart).height(3.dp).width((dw * frac).dp).background(if (bf) onBlock else if (ap) Color.White else Accent1))
                     }
                 }
             }
             // "Now" line: moves with the row content, the clipping hides it outside the window
-            Box(Modifier.offset(x = ((nowSec - origin) / 60f * dpm).dp).width(2.dp).fillMaxHeight().background(Accent2.copy(alpha = 0.8f)))
+            Box(Modifier.offset(x = ((nowSec - origin) / 60f * dpm).dp).width(if (ap) 3.dp else 2.dp).fillMaxHeight().background(if (ap) Color(0xFFE24B4A) else Accent2.copy(alpha = 0.8f)))
             }
         }
     }
