@@ -73,4 +73,37 @@ class SimilarLogicTest {
         assertTrue(RecoLogic.isKids(emptyList(), "KIDS HINDI COLLECTION", "Chhota Bheem"))
         assertTrue(!RecoLogic.isKids(listOf(28), "HINDI MOVIES 4K", "Dhurandhar"))
     }
+
+    @Test fun languageWordsAndNewStayWhenTheyStartTheName() {
+        assertTrue(LangVersionsLogic.titleKey("English Vinglish") != LangVersionsLogic.titleKey("Vinglish"))
+        assertTrue(LangVersionsLogic.titleKey("Hindi Medium") != LangVersionsLogic.titleKey("Medium"))
+        assertTrue(LangVersionsLogic.titleKey("New Moon") != LangVersionsLogic.titleKey("Moon"))
+        assertEquals(LangVersionsLogic.titleKey("Leo"), LangVersionsLogic.titleKey("Leo Hindi Dubbed"))
+        assertEquals(LangVersionsLogic.titleKey("Jawan"), LangVersionsLogic.titleKey("Jawan 4K HINDI"))
+    }
+
+    @Test fun yearsInsideTheNameAreKept() {
+        assertTrue(LangVersionsLogic.titleKey("Blade Runner 2049") != LangVersionsLogic.titleKey("Blade Runner"))
+        assertEquals("1917", LangVersionsLogic.titleKey("1917"))
+        assertEquals(LangVersionsLogic.titleKey("Pathaan"), LangVersionsLogic.titleKey("Pathaan 2023"))
+    }
+
+    @Test fun providerPrefixesAreRemoved() {
+        assertEquals(LangVersionsLogic.titleKey("Jawan"), LangVersionsLogic.titleKey("IN| Jawan"))
+        assertEquals(LangVersionsLogic.titleKey("Oppenheimer"), LangVersionsLogic.titleKey("EN - Oppenheimer"))
+        assertEquals(LangVersionsLogic.titleKey("War 2"), LangVersionsLogic.titleKey("WAR 2 (2025)"))
+    }
+
+    @Test fun versionsFromIndexMatchTheFullScan() {
+        val a = movie("1", "Kalki 2898 AD", "TELUGU MOVIES")
+        val b = movie("2", "Kalki 2898 AD (Hindi)", "HINDI DUB | SOUTH MOVIES")
+        val c = movie("3", "Kalki", "TELUGU MOVIES")
+        val all = listOf(a, b, c)
+        assertEquals(LangVersionsLogic.versions(a, all).map { it.id }, LangVersionsLogic.versionsIn(a, LangVersionsLogic.index(all)).map { it.id })
+    }
+
+    @Test fun franchiseSkipsALeadingArticle() {
+        assertTrue(RecoLogic.franchise("The Dark Knight") != RecoLogic.franchise("The Dark Tower"))
+        assertEquals("dark knight", RecoLogic.franchise("The Dark Knight"))
+    }
 }

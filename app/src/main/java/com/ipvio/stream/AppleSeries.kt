@@ -111,6 +111,8 @@ private fun AppleSeriesFull(
     var cur by remember(item.id) { mutableStateOf(item) }
     LaunchedEffect(item) { if (item.episodes.size >= cur.episodes.size) cur = item }
     var seasonBusy by remember(item.id) { mutableStateOf(false) }
+    // Season whose last fetch failed: no automatic retry (it would ask the provider every half second); OK on the card retries
+    var seasonFailed by remember(item.id) { mutableIntStateOf(Int.MIN_VALUE) }
 
     val seasons = remember(cur) { LazySeries.seasonsOf(cur).ifEmpty { cur.episodes.map { it.season }.distinct().sorted() } }
     val resume = WatchStore.entries.firstOrNull { it.itemId == item.id }
@@ -123,15 +125,16 @@ private fun AppleSeriesFull(
     val eps = remember(cur, season) { cur.episodes.filter { it.season == season }.sortedBy { it.num } }
     val more = LazySeries.hasMore(cur, season)
     fun fetchMore() {
-        if (seasonBusy || !LazySeries.hasMore(cur, season)) return
+        if (seasonBusy || seasonFailed == season || !LazySeries.hasMore(cur, season)) return
         seasonBusy = true
     }
     // A season that is not loaded yet: fetch its first part when it is shown; later parts near the end of the row
     LaunchedEffect(season, seasonBusy, eps.isEmpty()) {
         // Short pause: moving across the season buttons does not fetch every season on the way
-        if (eps.isEmpty() && LazySeries.hasMore(cur, season) && !seasonBusy) { delay(450); seasonBusy = true }
+        if (eps.isEmpty() && LazySeries.hasMore(cur, season) && !seasonBusy && seasonFailed != season) { delay(450); seasonBusy = true }
         if (seasonBusy) {
-            LazySeries.loadMore(ctx, cur, season)?.let { cur = it }
+            val r = LazySeries.loadMore(ctx, cur, season)
+            if (r != null) cur = r else seasonFailed = season
             seasonBusy = false
         }
     }
@@ -143,9 +146,9 @@ private fun AppleSeriesFull(
         val u = PlaylistStore.shownUrl ?: return@LaunchedEffect
         val src = StalkerLogic.parse(u) ?: return@LaunchedEffect
         delay(600)
-        withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(item.title)) }
+        withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(item.title), Kind.SERIES) }
     }
-    val copies by produceState(listOf(item), item, all) { value = withContext(Dispatchers.Default) { LangVersionsLogic.versions(item, all) } }
+    val copies by produceState(listOf(item), item, all) { value = withContext(Dispatchers.Default) { LangVersionsLogic.versionsIn(item, VersionIndex.get(all)) } }
     val copyOpts = remember(copies) { LangVersionsLogic.options(copies) }
     val saved = remember(item.id) { VariantPref.get(ctx, item.id) }
     var prefLang by remember(item.id) { mutableStateOf(saved.second) }
@@ -179,8 +182,12 @@ private fun AppleSeriesFull(
     LaunchedEffect(langOpen) { if (langOpen) { delay(60); runCatching { firstLang.requestFocus() } } }
 
     val epRow = rememberLazyListState()
-    // On a season change (and on opening) the row starts at the episode to continue, otherwise at episode 1
-    LaunchedEffect(season, eps.size) {
+    // On a season change (and on opening) the row starts at the episode to continue, otherwise at episode 1. Only once per
+    // season: when more episodes arrive while scrolling, the row stays where it is (it jumped back to the start before)
+    var placedFor by remember(item.id) { mutableIntStateOf(Int.MIN_VALUE) }
+    LaunchedEffect(season, eps.isEmpty()) {
+        if (eps.isEmpty() || placedFor == season) return@LaunchedEffect
+        placedFor = season
         val want = startSE?.takeIf { it.first == season }?.second
         val idx = if (want != null) eps.indexOfFirst { it.num == want }.coerceAtLeast(0) else 0
         epRow.scrollToItem(idx)
@@ -287,10 +294,19 @@ private fun AppleSeriesFull(
                         ) { playEp(ep) }
                     }
                     if (more || (eps.isEmpty() && seasonBusy)) item(key = "more") {
-                        Box(Modifier.width(ax(400)).height(ax(225)).clip(RoundedCornerShape(ax(16))).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
+                        val failed = seasonFailed == season && !seasonBusy
+                        var f by remember { mutableStateOf(false) }
+                        Box(
+                            Modifier.width(ax(400)).height(ax(225)).clip(RoundedCornerShape(ax(16)))
+                                .background(if (f) Color.White else Color(0x14FFFFFF))
+                                .onFocusChanged { f = it.isFocused }
+                                .clickable { if (failed) { seasonFailed = Int.MIN_VALUE; seasonBusy = true } },
+                            contentAlignment = Alignment.Center
+                        ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(12))) {
-                                Spinner(Color.White, Modifier.size(ax(36)))
-                                Text(raw = true, text = "Loading more episodes…", color = Color(0xB3FFFFFF), fontSize = axs(18))
+                                if (!failed) Spinner(if (f) Color.Black else Color.White, Modifier.size(ax(36)))
+                                Text(raw = true, text = if (failed) "Could not load. Press OK to try again" else "Loading more episodes…",
+                                    color = if (f) Color.Black else Color(0xB3FFFFFF), fontSize = axs(18))
                             }
                         }
                     }

@@ -554,7 +554,10 @@ private fun AppContent() {
                     value = seriesBase
                     val b = seriesBase
                     // Apple style: only the season that plays (big shows load season by season); classic: all episodes
-                    if (b != null && LazySeries.isStub(b)) (if (General.appleHome) LazySeries.loadLazy(ctx, b, p.season.takeIf { it > 0 }) else LazySeries.load(ctx, b))?.let { value = it }
+                    if (b != null && General.appleHome && (LazySeries.isStub(b) || LazySeries.partial(b))) {
+                        // Also a series opened season by season whose playing season is not fetched yet (e.g. Resume from Home)
+                        LazySeries.loadLazy(ctx, b, p.season.takeIf { it > 0 })?.let { value = it }
+                    } else if (b != null && LazySeries.isStub(b)) LazySeries.load(ctx, b)?.let { value = it }
                 }
                 // New start from outside (e.g. reminder "Switch") during playback: rebuild the player
                 key(p) {

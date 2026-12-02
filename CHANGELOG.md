@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- Fix: copies of a movie no longer merge different films ("New Moon" and "Moon", "Blade Runner 2049" and "Blade Runner", "English Vinglish"); provider prefixes like "EN - " are ignored when matching (B-043)
+- Fix (Apple-style series page): the episode row no longer jumps back to the start when more episodes load; a season that fails to load shows "Could not load. Press OK to try again" instead of asking the provider again every half second (B-042)
+- Fix (Apple-style player): Resume from Home into a season that was not fetched yet loads that season, so the episode list and next episode work
+- Fix (Apple-style movie page): "Resume" also shows when the length of the movie is unknown
+- Faster: title keys are worked out once per title (was: again for every row, copy list and "More like this"); "More like this" no longer recompiles patterns for every title and is computed once per movie page; copies come from a shared index instead of a pass over the whole playlist
+- Fewer provider requests: "Top picks" asks the portal for each missing title once per session, only in its own list (movies or series), one page; the movie, series and actor pages search only their own list
+- Storage: the image cache on the device is capped at 120 MB (it could grow to 250 MB)
 - Series page (Apple-style): big Stalker series open with their season list and load one season at a time, about 120 episodes per step, the next part when the row nears its end (B-042). Not device tested yet
 - Home (Apple-style): posters in every row instead of scene pictures; Continue watching shows each title once (copies from other categories count once, holding OK removes all of them); the hero text fades when scrolling so it no longer overlaps the top bar (B-041). Not device tested yet
 - Person page: the filmography scrolls through every title (titles not in the playlist take the focus now); titles are matched also by cleaned name, and OK on a title not loaded yet looks for it on the provider and opens it (B-040). Not device tested yet

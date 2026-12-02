@@ -101,9 +101,13 @@ object RecoLogic {
     fun isKids(genres: List<Int>, group: String, title: String): Boolean =
         genres.any { it in KIDS_GENRES } || KIDS_WORDS.containsMatchIn(group) || KIDS_WORDS.containsMatchIn(title)
 
-    /** First two words of a title (letters and digits), to keep one franchise from filling a row. */
+    private val NON_WORD = Regex("""[^\p{L}0-9 ]""")
+    private val ARTICLES = setOf("the", "a", "an")
+
+    /** First two words of a title (letters and digits, a leading "the"/"a" skipped), to keep one franchise from filling a row. */
     fun franchise(title: String): String =
-        title.lowercase().replace(Regex("""[^\p{L}0-9 ]"""), " ").split(' ').filter { it.isNotBlank() }.take(2).joinToString(" ")
+        NON_WORD.replace(title.lowercase(), " ").split(' ').filter { it.isNotBlank() }
+            .let { w -> if (w.size > 2 && w[0] in ARTICLES) w.drop(1) else w }.take(2).joinToString(" ")
 
     /**
      * Titles like [src], best first. Rules: same language when [src]'s language is known; no kids titles for a grown-up

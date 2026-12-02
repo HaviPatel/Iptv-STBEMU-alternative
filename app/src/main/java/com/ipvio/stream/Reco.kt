@@ -25,11 +25,15 @@ import java.util.Calendar
 object ProviderSearch {
     private val done = HashSet<String>()
 
-    /** Blocking; call off the main thread. Returns the titles that were new to the playlist. */
-    fun run(ctx: Context, u: String, src: StalkerLogic.Source, q: String): List<Item> {
-        val key = u + "|" + LibMatch.norm(q)
+    /**
+     * Blocking; call off the main thread. Returns the titles that were new to the playlist. [kind] = only that list
+     * (movie page: movies, series page: series) with 2 pages; null = movies and series (search screen).
+     */
+    fun run(ctx: Context, u: String, src: StalkerLogic.Source, q: String, kind: Kind? = null): List<Item> {
+        val key = u + "|" + (kind?.name ?: "") + "|" + LibMatch.norm(q)
         synchronized(done) { if (!done.add(key)) return emptyList() }
-        val m3u = runCatching { StalkerApi.searchVod(src, q) }.getOrDefault("")
+        val types = when (kind) { Kind.MOVIE -> listOf("vod"); Kind.SERIES -> listOf("series"); else -> listOf("vod", "series") }
+        val m3u = runCatching { StalkerApi.searchVod(src, q, types, if (kind == null) 3 else 2) }.getOrDefault("")
         if (m3u.isBlank()) return emptyList()
         val found = runCatching { M3uParser.parse("#EXTM3U\n$m3u") }.getOrDefault(emptyList())
             .filter { ProviderSearchLogic.matches(it.title, q) }
@@ -77,6 +81,8 @@ object Reco {
     private class Result(val sig: String, val at: Long, val items: List<Item>)
     @Volatile private var last: Result? = null
     private val tmdbCache = HashMap<String, List<Ref>>()
+    /** Titles already asked on the portal this session (asked again every round before: up to 72 requests). */
+    private val portalTried = HashSet<String>()
 
     /** The last result (shown at once when the home screen opens again). */
     fun cached(): List<Item>? = last?.items
@@ -230,9 +236,11 @@ object Reco {
         val u = PlaylistStore.shownUrl ?: return@withContext emptyList<Item>()
         val src = StalkerLogic.parse(u) ?: return@withContext emptyList<Item>()
         val got = ArrayList<Item>()
-        for (r in misses.take(MAX_SEARCHES)) {
+        val todo = misses.filter { r -> synchronized(portalTried) { (u + "|" + r.isTv + "|" + LibMatch.norm(r.title)) !in portalTried } }
+        for (r in todo.take(MAX_SEARCHES)) {
             if (got.size >= want) break
-            val m3u = runCatching { StalkerApi.searchVod(src, r.title) }.getOrDefault("")
+            synchronized(portalTried) { portalTried.add(u + "|" + r.isTv + "|" + LibMatch.norm(r.title)) }
+            val m3u = runCatching { StalkerApi.searchVod(src, r.title, listOf(if (r.isTv) "series" else "vod"), 1) }.getOrDefault("")
             if (m3u.isNotBlank()) {
                 val found = runCatching { M3uParser.parse("#EXTM3U\n$m3u") }.getOrDefault(emptyList())
                 val hit = LibMatch.Index(found).find(r)

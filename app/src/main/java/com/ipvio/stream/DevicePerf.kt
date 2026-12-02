@@ -51,6 +51,7 @@ object DevicePerf {
     /** The app's image loader for the current [profile] (also used at start, see MainActivity). */
     fun imageLoader(c: Context): ImageLoader = ImageLoader.Builder(c)
         .memoryCache { MemoryCache.Builder(c).maxSizePercent(Mem.imageCachePercent(profile.imageTier)).build() }
+        .diskCache { coil.disk.DiskCache.Builder().directory(c.cacheDir.resolve("image_cache")).maxSizeBytes(120L * 1024 * 1024).build() }
         .allowRgb565(true)
         .bitmapFactoryMaxParallelism(profile.decoders)
         .crossfade(false)

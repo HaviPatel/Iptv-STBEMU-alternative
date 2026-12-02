@@ -353,16 +353,16 @@ object StalkerApi {
      * as the normal list, each title in its own provider category. A portal that ignores the search sends unrelated
      * titles: callers keep only titles that match the query.
      */
-    fun searchVod(src: StalkerLogic.Source, query: String): String {
+    fun searchVod(src: StalkerLogic.Source, query: String, types: List<String> = listOf("vod", "series"), pages: Int = SEARCH_PAGES): String {
         val q = query.trim()
         if (q.length < 2) return ""
         val s = runCatching { login(src) }.getOrNull() ?: return ""
         val sb = StringBuilder()
         val em = Emitter(src) { sb.append(it).append('\n') }
-        for (type in listOf("vod", "series")) {
+        for (type in types) {
             val cats = searchCats(s, type)
             if (type == "series" && cats.isEmpty()) continue
-            for (page in 1..SEARCH_PAGES) {
+            for (page in 1..pages.coerceIn(1, SEARCH_PAGES)) {
                 val o = js(src, StalkerLogic.api(s.endpoint, type, "get_ordered_list", "&search=${enc(q)}&p=$page&sortby=added"), s.token) as? JSONObject ?: break
                 val a = o.optJSONArray("data") ?: break
                 if (a.length() == 0) break

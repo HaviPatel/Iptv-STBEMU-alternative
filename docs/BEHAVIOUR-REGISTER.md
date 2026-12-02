@@ -344,3 +344,10 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Limit: next-episode autoplay in the player stays inside the loaded season.
 - Status: not device tested. No JVM test: the paging talks to the portal (network); covered by the device steps above.
 
+### B-043 Copies of a title: which names count as the same movie
+
+- Expected: copies are merged when their cleaned names match: brackets, provider prefixes ("EN - ", "IN| "), quality and dub tags are removed anywhere; language words, "HD"/"SD"/"CAM" and a release year (1900–2029) only after the first word. So "Leo Hindi Dubbed" = "Leo", "IN| Jawan" = "Jawan", "Pathaan 2023" = "Pathaan", but "English Vinglish", "Hindi Medium", "New Moon", "Blade Runner 2049" and "1917" keep their own names.
+- Marker: `return head.value + " " + YEAR.replace(LATE_TAGS.replace(rest, " "), " ")` in `app/src/main/java/com/ipvio/stream/LangVersionsLogic.kt`
+- Test steps: open "Leo" from a Tamil category: the language button lists the Hindi dub. Search "moon": "New Moon" and "Moon" are separate posters. JVM tests: `LangVersionsLogicTest`.
+- Status: not device tested.
+

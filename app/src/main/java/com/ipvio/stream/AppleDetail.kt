@@ -72,9 +72,10 @@ internal fun AppleMovie(
         val u = PlaylistStore.shownUrl ?: return@LaunchedEffect
         val src = StalkerLogic.parse(u) ?: return@LaunchedEffect
         delay(400)
-        withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(item.title)) }
+        withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(item.title), Kind.MOVIE) }
     }
-    val versions by produceState(listOf(item), item, all) { value = withContext(Dispatchers.Default) { LangVersionsLogic.versions(item, all) } }
+    // Copies from the shared index (built once per playlist) instead of a pass over the whole playlist
+    val versions by produceState(listOf(item), item, all) { value = withContext(Dispatchers.Default) { LangVersionsLogic.versionsIn(item, VersionIndex.get(all)) } }
     val options = remember(versions) { LangVersionsLogic.options(versions) }
     val prefs = remember(item.id) { LangPref.get(ctx, all) }
     var chosen by remember(item.id) { mutableStateOf(VariantPref.get(ctx, item.id).second) }
@@ -82,7 +83,8 @@ internal fun AppleMovie(
     val playItem = opt?.best ?: item
     val resume = WatchStore.entries.firstOrNull { e -> versions.any { it.id == e.itemId } }
     val resumeItem = resume?.let { e -> versions.firstOrNull { it.id == e.itemId } }
-    val more by produceState(emptyList<Item>(), item.id, all.size) { value = Reco.similar(ctx, item, all, 16) }
+    // Once per movie (before: again after every title the provider search added)
+    val more by produceState(emptyList<Item>(), item.id) { value = Reco.similar(ctx, item, all, 16) }
     var langOpen by remember { mutableStateOf(false) }
     val playFocus = remember { FocusRequester() }
     val firstLang = remember { FocusRequester() }
@@ -124,9 +126,10 @@ internal fun AppleMovie(
                             if (line.isNotBlank()) Text(raw = true, text = line, color = Color.White.copy(alpha = .6f), fontSize = axs(20), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Row(Modifier.padding(top = ax(6)), horizontalArrangement = Arrangement.spacedBy(ax(16)), verticalAlignment = Alignment.CenterVertically) {
-                            if (resume != null && resumeItem != null && resume.dur > 0) {
+                            if (resume != null && resumeItem != null && resume.pos > 0) {
                                 val left = ((resume.dur - resume.pos) / 60000).coerceAtLeast(1)
-                                ApButton("Resume · " + (if (left >= 60) "${left / 60} h ${left % 60} min left" else "$left min left"), primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(playFocus)) {
+                                val label = if (resume.dur > 0) "Resume · " + (if (left >= 60) "${left / 60} h ${left % 60} min left" else "$left min left") else "Resume"
+                                ApButton(label, primary = true, icon = AIcon.Play, modifier = Modifier.focusRequester(playFocus)) {
                                     val t = WatchStore.target(ctx, resumeItem, resume)
                                     onPlay(resumeItem, t.first, t.second, resume.pos)
                                 }

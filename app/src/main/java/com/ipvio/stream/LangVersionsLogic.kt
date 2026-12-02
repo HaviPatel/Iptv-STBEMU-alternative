@@ -9,19 +9,54 @@ package com.ipvio.stream
  */
 object LangVersionsLogic {
     private val BRACKETS = Regex("""\([^)]*\)|\[[^\]]*]""")
-    private val TAGS = Regex(
-        """(?i)\b(hindi|tamil|telugu|malayalam|kannada|punjabi|urdu|bengali|marathi|gujarati|english|dub|dubbed|dual audio|multi audio|""" +
-            """4k|uhd|2160p|1080p|720p|480p|fhd|hd|sd|hdr|hdr10|dv|hevc|x265|h265|cam|hdcam|hdts|hq|org|original|new)\b"""
+    /** Quality and dub tags: removed anywhere in the name. */
+    private val QUALITY = Regex(
+        """(?i)\b(dub|dubbed|dual audio|multi audio|4k|uhd|2160p|1080p|720p|480p|fhd|hdr|hdr10|hevc|x265|h265|hdcam|hdts|hdrip|webrip|web-dl)\b"""
     )
+    /**
+     * Language words and short provider tags: removed only after the first word, so "English Vinglish", "Hindi Medium"
+     * or "New Moon" keep their name while "Leo Hindi Dubbed" or "Jawan HD" lose the tag.
+     */
+    private val LATE_TAGS = Regex(
+        """(?i)\b(hindi|tamil|telugu|malayalam|kannada|punjabi|urdu|bengali|marathi|gujarati|english|hd|sd|cam|hq|org)\b"""
+    )
+    /** Provider prefixes like "EN - ", "IN| ", "HINDI: " in front of the name. */
+    private val PREFIX = Regex(
+        """(?i)^\s*(?:en|in|hi|ta|te|ml|kn|pa|ur|bn|mr|gu|uk|us|ca|nf|amz|dsnp|hindi|english|tamil|telugu)\s*(?:\|\s*|[:–-]\s+)"""
+    )
+    /** A release year after the first word (1900–2029; "Blade Runner 2049" keeps its number, "1917" stays a name). */
+    private val YEAR = Regex("""\b(19\d{2}|20[0-2]\d)\b""")
+    private val FIRST = Regex("""^\s*[\p{L}\p{N}'’]+""")
+    private val SEPARATORS = Regex("""[|:\-–]+""")
+    private val SPACES = Regex("""\s+""")
     private val DUB = Regex("""(?i)\bdub(bed|b)?\b""")
-    private val YEAR = Regex("""\b(19|20)\d{2}\b""")
 
-    /** Comparison key of a title: tags, brackets and the year removed, then letters and digits only. */
-    fun titleKey(title: String): String = LibMatch.norm(TAGS.replace(YEAR.replace(BRACKETS.replace(title, " "), " "), " "))
+    /** Name without brackets, provider prefix and quality tags; language words, short tags and years only after the first word. */
+    private fun clean(title: String): String {
+        val t = QUALITY.replace(PREFIX.replace(BRACKETS.replace(title, " "), ""), " ")
+        val head = FIRST.find(t) ?: return t
+        val rest = t.substring(head.range.last + 1)
+        return head.value + " " + YEAR.replace(LATE_TAGS.replace(rest, " "), " ")
+    }
+
+    // Keys are asked for the same titles again and again (rows, copies, "More like this"): computed once per title
+    private val keys = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private const val CACHE_MAX = 150_000
+
+    /** Comparison key of a title: brackets, prefixes, tags and the year removed, then letters and digits only. */
+    fun titleKey(title: String): String {
+        keys[title]?.let { return it }
+        if (keys.size > CACHE_MAX) keys.clear()
+        return LibMatch.norm(clean(title)).also { keys[title] = it }
+    }
 
     /** Readable name to look a title up on the provider (tags and brackets removed). */
-    fun searchName(title: String): String =
-        TAGS.replace(BRACKETS.replace(title, " "), " ").replace(Regex("""[|:\-–]+"""), " ").replace(Regex("""\s+"""), " ").trim()
+    fun searchName(title: String): String {
+        names[title]?.let { return it }
+        if (names.size > CACHE_MAX) names.clear()
+        return SPACES.replace(SEPARATORS.replace(clean(title), " "), " ").trim().also { names[title] = it }
+    }
 
     fun isDub(i: Item): Boolean = DUB.containsMatchIn(i.group) || DUB.containsMatchIn(i.title)
 
@@ -34,6 +69,13 @@ object LangVersionsLogic {
         val out = arrayListOf(item)
         for (x in all) if (x.id != item.id && x.kind == item.kind && sameYear(x.year, item.year) && titleKey(x.title) == k) out.add(x)
         return out
+    }
+
+    /** Like [versions], but from a ready [index] (no pass over the whole playlist). */
+    fun versionsIn(item: Item, index: Map<String, List<Item>>): List<Item> {
+        val k = titleKey(item.title)
+        if (k.isEmpty()) return listOf(item)
+        return listOf(item) + index[k].orEmpty().filter { x -> x.id != item.id && x.kind == item.kind && sameYear(x.year, item.year) }
     }
 
     /** One language choice: [best] = its highest-quality copy, [copies] = all copies in that language, best first. */

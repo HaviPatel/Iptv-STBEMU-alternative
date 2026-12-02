@@ -161,7 +161,7 @@ fun PersonScreen(ref: PersonRef, all: List<Item>, onOpen: (Item) -> Unit, onBack
         scope.launch {
             val u = PlaylistStore.shownUrl
             val src = u?.let { StalkerLogic.parse(it) }
-            val fresh = if (u != null && src != null) withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(e.title)) } else emptyList()
+            val fresh = if (u != null && src != null) withContext(Dispatchers.IO) { ProviderSearch.run(ctx, u, src, LangVersionsLogic.searchName(e.title), if (e.isTv) Kind.SERIES else Kind.MOVIE) } else emptyList()
             val hit = PersonFilmoLogic.findCopy(e.title, e.year, e.isTv, fresh) ?: withContext(Dispatchers.Default) {
                 val w = PersonFilmoLogic.keyWord(e.title)
                 PersonFilmoLogic.findCopy(e.title, e.year, e.isTv, if (w.isEmpty()) emptyList() else PlaylistStore.channels.filter { it.title.contains(w, ignoreCase = true) })

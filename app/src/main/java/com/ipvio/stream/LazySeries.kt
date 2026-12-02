@@ -50,9 +50,12 @@ object LazySeries {
      * Season by season (Apple series page): Stalker series get their season list first and only the episodes of
      * [want] (or of the first season); the rest follows with [loadMore]. Other sources load as [load]. null = no answer.
      */
+    /** The series was opened season by season and has seasons still to fetch. */
+    fun partial(i: Item): Boolean = fresh(i)?.partial == true
+
     suspend fun loadLazy(ctx: Context, i: Item, want: Int?): Item? {
-        if (!isStub(i)) return i
         if (fresh(i) == null) {
+            if (!isStub(i)) return i
             val sUrls = StalkerLogic.lazyUrls(i)
             // Xtream and series combined from several portals: everything at once, as before
             if (sUrls.size != 1) return load(ctx, i)
@@ -62,7 +65,7 @@ object LazySeries {
         val h = fresh(i) ?: return null
         val target = want?.takeIf { it in h.parts } ?: if (h.item.episodes.isEmpty()) h.parts.keys.minOrNull() else null
         if (target != null && h.item.episodes.none { it.season == target }) loadMore(ctx, i, target)
-        return full(i).takeIf { it !== i }
+        return fresh(i)?.item
     }
 
     /** Next part of season [season] (about [StalkerApi.SEASON_STEP] episodes). Returns the series with them; null = no answer. */
