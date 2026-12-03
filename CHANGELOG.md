@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Home (Apple look): new tvOS-style home screen with a Top Shelf that follows the focused tile, a glass dock (For You, Movies, Series, Live TV, Search) and tiles for My List, Hindi, South Dubbed, Kids, 4K HDR, Sports, News, Music, Recently Added and Settings; the earlier recommendation rows open from "For You" (B-044). Not device tested yet
 - Fix: copies of a movie no longer merge different films ("New Moon" and "Moon", "Blade Runner 2049" and "Blade Runner", "English Vinglish"); provider prefixes like "EN - " are ignored when matching (B-043)
 - Fix (Apple-style series page): the episode row no longer jumps back to the start when more episodes load; a season that fails to load shows "Could not load. Press OK to try again" instead of asking the provider again every half second (B-042)
 - Fix (Apple-style player): Resume from Home into a season that was not fetched yet loads that season, so the episode list and next episode work

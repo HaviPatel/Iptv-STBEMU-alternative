@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -327,6 +328,9 @@ fun HomeScreen(
     // Apple-style home: "Top picks for you" from the recommendation engine. Names come first (TMDB, taste from the history),
     // then only those titles are matched or fetched from the portal (see Reco), not the whole catalogue.
     val apple = General.appleHome
+    // tvOS style: the home screen is the tile screen; "For You" opens the recommendation rows (the earlier Apple home)
+    var forYou by rememberSaveable { mutableStateOf(false) }
+    val tvHome = tab == 0 && apple && !forYou
     val pickHist = remember(histHome) { histHome.filter { it.kind != Kind.LIVE }.take(30) }
     val pickKey = pickHist.take(10).map { it.id }
     val picks by produceState(if (apple) (Reco.cached() ?: emptyList()) else emptyList(), apple, pickKey, byId.isNotEmpty(), MetaRepo.enabled()) {
@@ -698,6 +702,7 @@ fun HomeScreen(
                     }
                 }
                 tab == 0 && apple -> {
+                    BackHandler(enabled = !hidden && forYou) { forYou = false }
                     val langs = remember(all.size, History.ids.size) { LangPref.get(ctx, all) }
                     val vIdx by produceState<Map<String, List<Item>>?>(null, all) { value = withContext(Dispatchers.Default) { VersionIndex.get(all) } }
                     fun pc(l: List<Item>): List<Item> { val ix = vIdx ?: return l; return if (langs.isEmpty()) LangVersionsLogic.preferCopies(l, ix, emptyList()) else LangVersionsLogic.preferCopies(l, ix, langs) }
@@ -705,7 +710,62 @@ fun HomeScreen(
                     val becauseSrc = because?.first
                     val becauseIds = remember(because) { because?.second?.map { it.id }?.toHashSet() ?: emptySet<String>() }
                     val trendIds = remember(trendItems) { trendItems.map { it.id }.toHashSet() }
-                    AppleHome(
+                    if (tvHome) {
+                        // Lists behind the tiles, worked out once per playlist (off the main thread)
+                        val tvLists by produceState<Map<String, List<Item>>>(emptyMap(), movies, series) {
+                            value = withContext(Dispatchers.Default) {
+                                mapOf(
+                                    "hindi" to movies.filter { it.lang == "hi" },
+                                    "south" to movies.filter { it.lang == "hi" && LangVersionsLogic.isDub(it) },
+                                    "kids" to (movies + series).filter { RecoLogic.isKids(emptyList(), it.group, it.title) },
+                                    "uhd" to movies.filter { QualityLogic.rank(it.quality) >= 4 }
+                                )
+                            }
+                        }
+                        val liveGenres = remember(live) { LiveGenre.split(live) }
+                        fun browse(title: String, l: List<Item>) = onBrowse(BrowseReq(title, l, SORT_NEW))
+                        fun liveGenre(key: String) { LiveMemory.setSel(ctx, key); onTab(3) }
+                        val dock = listOf(
+                            TvTile("foryou", "For You", Color(0xFFFF4F6D), Color(0xFFC2164C), icon = AIcon.Sparkle) { forYou = true },
+                            TvTile("movies", "Movies", Color(0xFF5B6CFF), Color(0xFF2A2FA8), menuIcon = 1) { onTab(1) },
+                            TvTile("series", "Series", Color(0xFF1FC8B0), Color(0xFF0B7B78), menuIcon = 2) { onTab(2) },
+                            TvTile("live", "Live TV", Color(0xFFFF9F2E), Color(0xFFD4520C), menuIcon = 3) { onTab(3) },
+                            TvTile("search", "Search", Color(0xFF4A5162), Color(0xFF23262F), menuIcon = MenuLogic.SEARCH) { onTab(MenuLogic.SEARCH) }
+                        )
+                        val more = listOfNotNull(
+                            if (wlVod.isNotEmpty()) TvTile("mylist", "My List", Color(0xFF3AA0FF), Color(0xFF1456C4), menuIcon = 8) { browse("My List", wlVod) } else null,
+                            tvLists["hindi"]?.takeIf { it.isNotEmpty() }?.let { l -> TvTile("hindi", "Hindi", Color(0xFFFFB23E), Color(0xFFE0631B), text = "हिंदी") { browse("Hindi", pc(l)) } },
+                            tvLists["south"]?.takeIf { it.isNotEmpty() }?.let { l -> TvTile("south", "South Dubbed", Color(0xFFC06BFF), Color(0xFF6A1FC4), text = "South") { browse("South Dubbed", l) } },
+                            tvLists["kids"]?.takeIf { it.isNotEmpty() }?.let { l -> TvTile("kids", "Kids", Color(0xFFFFD84A), Color(0xFFF08C1A), icon = AIcon.Star) { browse("Kids", l) } },
+                            tvLists["uhd"]?.takeIf { it.isNotEmpty() }?.let { l -> TvTile("uhd", "4K HDR", Color(0xFF2B2F3A), Color(0xFF090A0E), text = "4K") { browse("4K HDR", pc(l)) } },
+                            if (liveGenres.containsKey("GEN:sport")) TvTile("sports", "Sports", Color(0xFF34D27A), Color(0xFF0E8A45), menuIcon = MenuLogic.SPORT) { liveGenre("GEN:sport") } else null,
+                            if (liveGenres.containsKey("GEN:news")) TvTile("news", "News", Color(0xFFFF5A52), Color(0xFFB3141D), icon = AIcon.Info) { liveGenre("GEN:news") } else null,
+                            if (liveGenres.containsKey("GEN:music")) TvTile("music", "Music", Color(0xFFFF6BC1), Color(0xFFC4177C), icon = AIcon.Music) { liveGenre("GEN:music") } else null,
+                            if (newAll.isNotEmpty()) TvTile("recent", "Recently Added", Color(0xFF8A7DFF), Color(0xFF4B37C9), menuIcon = 9) { browse("Recently Added", newAll) } else null,
+                            TvTile("settings", "Settings", Color(0xFF9AA0AB), Color(0xFF4B505B), menuIcon = MenuLogic.SETTINGS) { onTab(MenuLogic.SETTINGS) }
+                        )
+                        val resumeMovies = remember(resumeList) { resumeList.filter { it.second.kind == Kind.MOVIE }.distinctBy { LangVersionsLogic.titleKey(it.second.title).ifEmpty { it.second.id } } }
+                        val seriesShelf = remember(resumeList, topS) { (resumeList.filter { it.second.kind == Kind.SERIES }.map { it.second } + topS.take(8)).distinctBy { it.id }.take(8) }
+                        val liveShelf = remember(favLiveHome, histTop) { favLiveHome.ifEmpty { histTop.filter { it.kind == Kind.LIVE } }.take(10) }
+                        TvHome(
+                            dock = dock, more = more, heroes = heroes,
+                            heroWhy = { h -> when {
+                                becauseSrc != null && h.id in becauseIds -> "Because you watched " + becauseSrc.title
+                                h.id in trendIds -> "Trending now"
+                                else -> "Top pick for you"
+                            } },
+                            resumeMovies = resumeMovies, seriesShelf = pc(seriesShelf), liveShelf = liveShelf,
+                            recentSearches = AppSettings.searchHistory.take(6), trending = pc(picks).take(10).ifEmpty { trendTop },
+                            onOpen = onOpen, onPlay = onPlayNow, onResume = onResume,
+                            onSearch = { q -> SearchState.query = q; onTab(MenuLogic.SEARCH) },
+                            onExit = {
+                                val now = System.currentTimeMillis()
+                                if (!General.confirmExit || now - lastBack < 2500) exitApp()
+                                else { lastBack = now; android.widget.Toast.makeText(ctx, Lang.tr("Noch einmal Zurück drücken zum Beenden"), android.widget.Toast.LENGTH_SHORT).show() }
+                            },
+                            backEnabled = !hidden
+                        )
+                    } else AppleHome(
                         state = states[0], heroes = heroes,
                         heroWhy = { h -> when {
                             becauseSrc != null && h.id in becauseIds -> "Because you watched " + becauseSrc.title
@@ -963,7 +1023,8 @@ fun HomeScreen(
             BackHandler(enabled = !hidden) { picker = false }
             ProfilePicker { id -> picker = false; if (id != Profiles.active) Profiles.switchTo(ctx, id) }
         }
-        Sidebar(
+        // tvOS home screen: the tiles are the menu, no bar on top
+        if (!tvHome) Sidebar(
             tab,
             { id -> scope.launch { states.getOrNull(id)?.scrollToItem(0) }; onTab(id) },
             Modifier.align(SidebarPrefs.align()), sideFocus

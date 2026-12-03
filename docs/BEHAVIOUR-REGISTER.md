@@ -351,3 +351,11 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open "Leo" from a Tamil category: the language button lists the Hindi dub. Search "moon": "New Moon" and "Moon" are separate posters. JVM tests: `LangVersionsLogicTest`.
 - Status: not device tested.
 
+### B-044 tvOS-style home screen: Top Shelf, glass dock, tiles
+
+- Expected: with the Apple look on, Home is the tvOS-style tile screen without a bar on top. The glass dock holds For You, Movies, Series, Live TV and Search; below come My List, Hindi, South Dubbed, Kids, 4K HDR, Sports, News, Music, Recently Added (each only when it has titles or channels) and Settings. The Top Shelf above shows what the focused dock tile holds: For You = picture carousel (Left/Right switch, OK plays), Movies = Continue watching, Series = series carousel, Live TV = your channels, Search = recent searches and popular titles. For You opens the recommendation rows (Back returns). Back on the home screen goes to the first tile, then exits (with "press again" when that is on).
+- Marker: `tab == 0 && apple && !forYou` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `internal fun TvHome(` in `app/src/main/java/com/ipvio/stream/TvHome.kt`
+- Test steps: start the app: the tiles show, focus on For You, the carousel above. Move to Movies: Continue watching appears above; Up focuses a card; OK resumes. Down to the second row: the page slides up. Hindi opens a list of Hindi titles; Sports opens Live TV on the sports channels. Back goes to For You; Back again exits. Turn the Apple look off: the classic home.
+- Status: not device tested.
+
