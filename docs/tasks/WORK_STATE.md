@@ -121,3 +121,11 @@ The full list with test steps is in `docs/tasks/WORK_STATE-history.md`, section 
 - One branch and one PR per change, into `dev`. Merge into `main` only through release PRs (`CLAUDE.md` section 16).
 - Protected areas (`CLAUDE.md` section 5) and approval list (section 6) apply before any change.
 - The assistant cannot run Gradle or test on a device. Every change ends with test steps for the maintainer.
+
+## 2026-12-03 tvOS look in the app, step 1 (home screen)
+
+- Done: `TvHome.kt` (Top Shelf per focused dock tile, glass dock, tile rows), wired in `HomeScreen.kt` (`forYou` state, no Sidebar on the tile screen, Back to first tile then exit). B-044, CHANGELOG.
+- Checks: CI compile and unit tests green (commit 69a8005); behaviour-check 75 markers, 0 missing. Published as 1.5.3-havi.22 (versionCode 2200). Not device tested.
+- Next: Movies/Series browse with the glass tab bar (prototype "Browse"), then movie page, series page, player, Live TV, search, Control Center, profiles, settings.
+- Open with the maintainer: portal EPG for Live TV now-playing, title merging in search/categories, feature removal list, emulator ABIs/VPN drop.
+
