@@ -129,3 +129,10 @@ The full list with test steps is in `docs/tasks/WORK_STATE-history.md`, section 
 - Next: Movies/Series browse with the glass tab bar (prototype "Browse"), then movie page, series page, player, Live TV, search, Control Center, profiles, settings.
 - Open with the maintainer: portal EPG for Live TV now-playing, title merging in search/categories, feature removal list, emulator ABIs/VPN drop.
 
+## 2026-12-07 tvOS look, step 2 (Refresh, Movies/Series, Control Center, search, profiles, settings)
+
+- Done: `ListRefresh.kt` + `RefreshLogic.kt` (+ `RefreshLogicTest`), `PlaylistStore.refreshNow`; Movies/Series apple branch in `HomeScreen.kt` (AppleHome with chips and See all); glass tab bar in `AppleUi.kt` (order Home, Movies, Series, Live TV; Refresh, Settings, profile → Control Center) fading on scroll; `TvLook.kt` (tvLift/TvShine) on Apple cards; `TvControl.kt` (Control Center, sleep timer) on the menu key; `AppleSearch.kt` one-row keyboard; profile picker gradients; settings section icon; Bebas titles. B-045 to B-048, CHANGELOG.
+- Checks: CI compile and unit tests green (commit bb5aabd); behaviour-check 82 markers, 0 missing. Published as 1.5.3-havi.23 (versionCode 2300). Not device tested.
+- Next: Live TV in the prototype layout (category chips on top, preview + info, guide grid with time ticks and red now line) and the player info panel / glass timeline; then a device pass.
+- Open with the maintainer: portal EPG for Live TV now-playing, title merging in search/categories, feature removal list, emulator ABIs/VPN drop, Playfair font now unused (can be removed to save space).
+
