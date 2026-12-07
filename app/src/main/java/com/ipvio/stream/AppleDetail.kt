@@ -105,8 +105,9 @@ internal fun AppleMovie(
                 Box(Modifier.fillMaxWidth().height(ax(800))) {
                     ApBackPill(Modifier.align(Alignment.TopStart).padding(start = ax(96), top = ax(48)), onBack)
                     Column(Modifier.align(Alignment.BottomStart).padding(start = ax(96), bottom = ax(20)).widthIn(max = ax(960)), verticalArrangement = Arrangement.spacedBy(ax(18))) {
-                        Text(raw = true, text = item.title, color = Color.White, fontSize = axs(104), lineHeight = axs(104), fontFamily = Playfair, fontWeight = FontWeight.Bold,
-                            letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        // tvOS look: tall display face for the title (prototype Detail)
+                        Text(raw = true, text = item.title, color = Color.White, fontSize = axs(132), lineHeight = axs(120), fontFamily = Bebas,
+                            letterSpacing = 4.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         ApFacts(playItem, m)
                         if (!m?.genres.isNullOrEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ax(10))) {
                             m?.genres?.take(3)?.forEach { g ->
@@ -255,20 +256,18 @@ internal fun ApPerson(p: Person, onClick: () -> Unit) {
 @Composable
 internal fun ApPosterCard(item: Item, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) 1.06f else 1f, label = "apposter")
     val m = rememberMeta(item)
     val shape = RoundedCornerShape(ax(16))
     Column(Modifier.width(ax(200)), verticalArrangement = Arrangement.spacedBy(ax(12))) {
         Box(
             Modifier.width(ax(200)).height(ax(300))
-                .graphicsLayer { scaleX = s; scaleY = s; shadowElevation = if (f) 30f else 0f; this.shape = shape }
-                .clip(shape).background(Color(0xFF1B1E26))
-                .border(if (f) ax(4) else 0.dp, Color.White, shape)
+                .tvLift(f, shape).background(Color(0xFF1B1E26))
                 .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick)
         ) {
             val url = m?.poster ?: item.logo
             if (url != null) ArtImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text(raw = true, text = item.title, color = Color.White, fontSize = axs(22), fontWeight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.align(Alignment.Center).padding(ax(16)))
+            TvShine(f)
         }
         Text(raw = true, text = item.title, color = if (f) Color.White else Color(0xB3FFFFFF), fontSize = axs(19), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -84,10 +85,20 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
     }
     val all = PlaylistStore.channels
 
-    Box(Modifier.fillMaxSize().background(ApBg)) {
+    // tvOS look (prototype Settings): a big coloured icon for the section in focus above the list
+    val secIcons = listOf(AIcon.Person, AIcon.Globe, AIcon.Lists, AIcon.Lock, AIcon.Download, AIcon.Gear)
+    val secColors = listOf(
+        Color(0xFF9F7AEA) to Color(0xFF5A3FD1), Color(0xFF3AA0FF) to Color(0xFF1456C4), Color(0xFF1FC8B0) to Color(0xFF0B7B78),
+        Color(0xFFFF9F2E) to Color(0xFFD4520C), Color(0xFF34D27A) to Color(0xFF0E8A45), Color(0xFF9AA0AB) to Color(0xFF4B505B)
+    )
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF1D2236), Color(0xFF0B0D16), Color(0xFF05060B)), radius = 2000f, center = androidx.compose.ui.geometry.Offset(480f, 320f)))) {
         Row(Modifier.fillMaxSize().padding(start = ax(96), end = ax(96), top = ax(26)), horizontalArrangement = Arrangement.spacedBy(ax(104))) {
             Column(Modifier.width(ax(420)), verticalArrangement = Arrangement.spacedBy(ax(8))) {
-                Text(raw = true, text = "Settings", color = Color.White, fontSize = axs(46), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = ax(20), bottom = ax(20)))
+                Box(
+                    Modifier.padding(start = ax(20), bottom = ax(24)).size(ax(150)).clip(RoundedCornerShape(ax(36)))
+                        .background(Brush.linearGradient(listOf(secColors[sec].first, secColors[sec].second))),
+                    contentAlignment = Alignment.Center
+                ) { AppIcon(secIcons[sec], Color.White, size = ax(72)) }
                 sections.forEachIndexed { i, s ->
                     val mark = if (i == 5) (if (Parental.pinSet && !unlocked) "PIN" else "›") else "›"
                     ApSection(s, mark, i == sec, Modifier.focusRequester(secReqs[i])) { sec = i }
@@ -188,7 +199,7 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
 }
 
 /** Languages of the movies in the playlist, most common first (for the movie language choice). */
-private fun movieLangs(all: List<Item>): List<String> {
+internal fun movieLangs(all: List<Item>): List<String> {
     val n = HashMap<String, Int>()
     for (x in all) if (x.kind == Kind.MOVIE) { val l = x.lang ?: continue; if (l != LangTagLogic.UNKNOWN) n[l] = (n[l] ?: 0) + 1 }
     return n.entries.sortedByDescending { it.value }.map { it.key }.take(12)

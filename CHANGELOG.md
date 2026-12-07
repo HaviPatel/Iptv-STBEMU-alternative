@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Refresh button (Apple look): the round arrow in the top bar, the "Refresh lists" home tile and the Control Center download the lists from the provider again right away and show how many new movies and series came in (B-045)
+- Movies and Series (Apple look): tvOS-style pages with a big picture, buttons for Categories, All, New and Top rated, shelves of posters and "See all" cards; glass tab bar that fades while scrolling; cards lift with a light sweep instead of a white ring; tall display font for big titles (B-046)
+- Control Center (Apple look): the menu button opens a panel with profiles, Refresh lists, sleep timer, subtitles, movie language, kids lock, Search and Settings (B-047)
+- Search (Apple look): one row of keys with a "123" key, Space, Delete and "Say it", results as a poster grid (B-048)
+- Profiles and Settings (Apple look): profile circles with colour gradients and a check on the profile in use; a big section icon on the settings page
 - Home (Apple look): new tvOS-style home screen with a Top Shelf that follows the focused tile, a glass dock (For You, Movies, Series, Live TV, Search) and tiles for My List, Hindi, South Dubbed, Kids, 4K HDR, Sports, News, Music, Recently Added and Settings; the earlier recommendation rows open from "For You" (B-044). Not device tested yet
 - Fix: copies of a movie no longer merge different films ("New Moon" and "Moon", "Blade Runner 2049" and "Blade Runner", "English Vinglish"); provider prefixes like "EN - " are ignored when matching (B-043)
 - Fix (Apple-style series page): the episode row no longer jumps back to the start when more episodes load; a season that fails to load shows "Could not load. Press OK to try again" instead of asking the provider again every half second (B-042)

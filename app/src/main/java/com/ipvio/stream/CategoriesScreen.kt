@@ -452,25 +452,23 @@ private fun ListMode(
     }
 }
 
-/** Apple-style poster in the category grid: rounded, white ring when focused, title and year below. */
+/** Apple-style poster in the category grid: rounded, lifted with a light sweep when focused (tvOS), title and year below. */
 @Composable
 private fun ApGridCard(item: Item, modifier: Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val m = rememberMeta(item)
-    val sc by androidx.compose.animation.core.animateFloatAsState(if (f) 1.06f else 1f, label = "apgrid")
     val shape = RoundedCornerShape(ax(16))
     Column(verticalArrangement = Arrangement.spacedBy(ax(10))) {
         Box(
             modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                .graphicsLayer { scaleX = sc; scaleY = sc; shadowElevation = if (f) 30f else 0f; this.shape = shape }
-                .clip(shape).background(Color(0xFF1B1E26))
-                .border(if (f) ax(4) else 0.dp, Color.White, shape)
+                .tvLift(f, shape, 1.08f).background(Color(0xFF1B1E26))
                 .onFocusChanged { f = it.isFocused }
                 .clickable(onClick = onClick)
         ) {
             val url = m?.poster ?: item.logo
             if (url != null) ArtImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text(raw = true, text = item.title, color = Color.White, fontSize = axs(20), fontWeight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.align(Alignment.Center).padding(ax(14)))
+            TvShine(f)
         }
         Text(raw = true, text = item.title, color = if (f) Color.White else Color(0xD9FFFFFF), fontSize = axs(19), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         (m?.year?.take(4) ?: item.year?.toString())?.let { Text(raw = true, text = it, color = Color(0x99FFFFFF), fontSize = axs(16), maxLines = 1) }

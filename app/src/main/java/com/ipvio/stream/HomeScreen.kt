@@ -33,6 +33,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -620,7 +624,7 @@ fun HomeScreen(
 
     // Round 17b (Cinematic Remake): background and info follow the selected title once the big picture has scrolled away
     // T-070: "Weak device" without the background picture: Home, Movies and Series then scroll like Favorites and My list
-    val bbTab = tab in 0..2 && !DevicePerf.reduceVisuals && !(apple && tab == 0)
+    val bbTab = tab in 0..2 && !DevicePerf.reduceVisuals && !apple
     val bbState = states[tab.coerceIn(0, states.lastIndex)]
     // Round 18: even when the big picture is still partly visible (e.g. first row "Popular series"), the background shows
     // the info of the selected title – and the big picture (slideshow) pauses.
@@ -662,10 +666,20 @@ fun HomeScreen(
     // Read only in draw / layer lambdas and in BillboardLayer (no recomposition per animation frame)
     val bbA: () -> Float = remember(bbAnim) { { bbAnim.value } }
     val pivotSpec = remember(tab) { PivotSpec(0.5f) { states[tab.coerceIn(0, states.lastIndex)] } }
-    Box(Modifier.fillMaxSize()) {
+    // Control Center closed: the focus goes back to where it was (it is held inside the panel while open)
+    var ccWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(ControlCenter.open) {
+        if (ControlCenter.open) ccWasOpen = true
+        else if (ccWasOpen) { ccWasOpen = false; delay(60); if (!ContentMemory.restore()) runCatching { ContentFocus.req.requestFocus() } }
+    }
+    LaunchedEffect(hidden) { if (hidden) ControlCenter.open = false }
+    // tvOS look: the menu button opens the Control Center (cards that use it themselves, e.g. Continue watching, keep it)
+    Box(Modifier.fillMaxSize().onKeyEvent { e ->
+        if (apple && !hidden && e.type == KeyEventType.KeyDown && e.key == Key.Menu) { ControlCenter.open = !ControlCenter.open; true } else false
+    }) {
         if (bbTab) BillboardLayer(bbA, bbItemState, Modifier.padding(start = SideStart + dpx(56), top = dpx(64) + (if (SidebarPrefs.pos == SidebarPrefs.TOP) TopBarH else 0.dp)))
         // Apple-style home: the picture reaches up under the (transparent) top bar
-        BoxWithConstraints(if (apple && tab == 0) Modifier.fillMaxSize() else Modifier.fillMaxSize().sidebarPad()) {
+        BoxWithConstraints(if (apple && tab in 0..2) Modifier.fillMaxSize() else Modifier.fillMaxSize().sidebarPad()) {
             // Card widths and height of the big picture from the available space (as in the design: everything at a glance)
             val grid = remember(maxWidth, Design.k, General.cardSize) { cardGrid(maxWidth - RowPadX * 2) }
             // Design: big picture 420 px high (start), 345 px (movies/series)
@@ -742,6 +756,7 @@ fun HomeScreen(
                             if (liveGenres.containsKey("GEN:news")) TvTile("news", "News", Color(0xFFFF5A52), Color(0xFFB3141D), icon = AIcon.Info) { liveGenre("GEN:news") } else null,
                             if (liveGenres.containsKey("GEN:music")) TvTile("music", "Music", Color(0xFFFF6BC1), Color(0xFFC4177C), icon = AIcon.Music) { liveGenre("GEN:music") } else null,
                             if (newAll.isNotEmpty()) TvTile("recent", "Recently Added", Color(0xFF8A7DFF), Color(0xFF4B37C9), menuIcon = 9) { browse("Recently Added", newAll) } else null,
+                            TvTile("refresh", "Refresh lists", Color(0xFF2FB8FF), Color(0xFF0B5FA8), icon = AIcon.Refresh) { ListRefresh.start(ctx) },
                             TvTile("settings", "Settings", Color(0xFF9AA0AB), Color(0xFF4B505B), menuIcon = MenuLogic.SETTINGS) { onTab(MenuLogic.SETTINGS) }
                         )
                         val resumeMovies = remember(resumeList) { resumeList.filter { it.second.kind == Kind.MOVIE }.distinctBy { LangVersionsLogic.titleKey(it.second.title).ifEmpty { it.second.id } } }
@@ -784,6 +799,39 @@ fun HomeScreen(
                             ApRow("hist", "Recently watched", histTop.filter { it.kind != Kind.LIVE })
                         ),
                         onOpen = onOpen, onPlay = onPlayNow, onResume = onResume
+                    )
+                }
+                // tvOS look: Movies and Series as browse pages (big picture, then shelves of posters)
+                tab in 1..2 && apple -> {
+                    val isM = tab == 1
+                    val noun = if (isM) "Movies" else "Series"
+                    val kind = if (isM) Kind.MOVIE else Kind.SERIES
+                    val base = if (isM) movies else series
+                    val top = if (isM) topM else topS
+                    val groups = if (isM) movieG else seriesG
+                    val newK = if (isM) newMovies else newSeries
+                    val trendIdsK = remember(trendK) { trendK.map { it.id }.toHashSet() }
+                    val newIdsK = remember(newK) { newK.map { it.id }.toHashSet() }
+                    val picksK = remember(picks, kind) { picks.filter { it.kind == kind } }
+                    AppleHome(
+                        state = states[tab], heroes = ready.toList(),
+                        heroWhy = { h -> when { h.id in trendIdsK -> "Trending now"; h.id in newIdsK -> "New in $noun"; else -> "Featured" } },
+                        resume = resumeK,
+                        rows = listOf(
+                            ApRow("picks$tab", "Top picks for you", picksK),
+                            ApRow("pop$tab", "Popular $noun", if (trendK.size >= 5) trendK else top.take(30)),
+                            ApRow("new$tab", "New $noun", newK) { onBrowse(BrowseReq("New · $noun", if (isM) rowMovies else rowSeries, SORT_NEW)) },
+                            ApRow("wl$tab", "My list", watchK),
+                            ApRow("hr$tab", "Recently watched", histK),
+                            ApRow("best$tab", "Top rated", if (top.size >= 8) top.take(30) else emptyList()) { onBrowse(BrowseReq("Top rated · $noun", top, SORT_RATING)) }
+                        ) + groups.entries.take(12).map { (g, l) -> ApRow("G$tab$g", g, l.take(40)) { onBrowse(BrowseReq(g, l, SORT_NEW)) } },
+                        onOpen = onOpen, onPlay = onPlayNow, onResume = onResume,
+                        chips = listOf(
+                            "Categories" to { openCats() },
+                            "All $noun" to { onBrowse(BrowseReq("All $noun", base, SORT_NEW)) },
+                            "New" to { onBrowse(BrowseReq("New · $noun", base, SORT_NEW)) },
+                            "Top rated" to { onBrowse(BrowseReq("Top rated · $noun", top, SORT_RATING)) }
+                        ) + importedTabs.map { (src, l, _) -> src to { onBrowse(BrowseReq("$src · $noun", l, SORT_NEW)) } }
                     )
                 }
                 // Apple style: the simple settings (the classic ones open from "Advanced")
@@ -1023,12 +1071,18 @@ fun HomeScreen(
             BackHandler(enabled = !hidden) { picker = false }
             ProfilePicker { id -> picker = false; if (id != Profiles.active) Profiles.switchTo(ctx, id) }
         }
-        // tvOS home screen: the tiles are the menu, no bar on top
+        // tvOS home screen: the tiles are the menu, no bar on top. On the browse pages the glass tab bar fades out
+        // once the page scrolls down and comes back when it gets the focus (prototype Browse)
+        val barGone = apple && tab in 0..2 && !inSidebar && states[tab].let { it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 40 }
+        val barAlpha by animateFloatAsState(if (barGone) 0f else 1f, tween(260), label = "tvbar")
         if (!tvHome) Sidebar(
             tab,
             { id -> scope.launch { states.getOrNull(id)?.scrollToItem(0) }; onTab(id) },
-            Modifier.align(SidebarPrefs.align()), sideFocus
+            Modifier.align(SidebarPrefs.align()).graphicsLayer { alpha = barAlpha }, sideFocus
         ) { inSidebar = it }
+        // Refresh button: progress and result at the top right
+        if (!hidden) RefreshBanner(Modifier.align(Alignment.TopEnd).padding(top = ax(if (tvHome) 48 else 150), end = ax(96)))
+        if (apple && !hidden && ControlCenter.open) ControlCenterPanel(all) { id -> onTab(id) }
     }
 }
 

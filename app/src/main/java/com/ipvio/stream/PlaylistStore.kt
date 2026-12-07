@@ -1992,6 +1992,23 @@ object PlaylistStore {
         return load(c, u, save = false)
     }
 
+    /**
+     * Refresh button (tvOS look): download the active playlist again now. A load that is already running is waited for
+     * (at most 15 minutes), and a left-over downloaded file is dropped first, so the titles really come from the provider.
+     * The shown list stays until the new one is ready. false = no playlist or the refresh failed ([refreshError] says why).
+     */
+    suspend fun refreshNow(c: Context): Boolean {
+        ensure(c)
+        val u = savedUrl(c) ?: return false
+        var waited = 0L
+        while ((loading || loadLock.isLocked) && waited < 15 * 60_000L) { delay(500); waited += 500 }
+        withContext(Dispatchers.IO) { listOf(rawFile(c, u), infoFile(c, u), partFile(c, u)).forEach { runCatching { it.delete() } } }
+        refreshError = null
+        PlaylistDiag.log("refresh button", "download again")
+        val ok = load(c, u, save = false)
+        return ok && refreshError == null && error == null
+    }
+
     /** Delete a fully downloaded raw file that is unusable in the background (space); a partial file stays for resuming. */
     private fun dropRaw(c: Context, u: String) {
         if (rawFile(c, u).exists()) { rawFile(c, u).delete(); infoFile(c, u).delete() }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -101,65 +103,58 @@ internal fun AppleSearch(tab: Int, onOpen: (Item) -> Unit) {
 
     fun open(i: Item) { if (q.length >= 2) AppSettings.addSearch(ctx, q); onOpen(i) }
 
-    Box(Modifier.fillMaxSize().background(ApBg)) {
-        Row(Modifier.fillMaxSize().padding(start = ax(96), end = ax(96), top = ax(26)), horizontalArrangement = Arrangement.spacedBy(ax(84))) {
-            // Left: what was typed, the keyboard, Space and Delete
-            Column(Modifier.width(ax(560)), verticalArrangement = Arrangement.spacedBy(ax(22))) {
-                Box(Modifier.fillMaxWidth().height(ax(84)).clip(RoundedCornerShape(ax(20))).background(Color(0x1AFFFFFF)).padding(horizontal = ax(26)), contentAlignment = Alignment.CenterStart) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(16))) {
-                        MenuIcon(MenuLogic.SEARCH, Color(0x99FFFFFF), Modifier.size(ax(30)))
-                        Text(raw = true, text = SearchState.query.ifEmpty { "Type or say a name" }, color = if (SearchState.query.isEmpty()) Color(0x66FFFFFF) else Color.White,
-                            fontSize = axs(34), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                val keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890".map { it.toString() }
-                Column(verticalArrangement = Arrangement.spacedBy(ax(10))) {
-                    keys.chunked(7).forEachIndexed { r, row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(ax(10))) {
-                            row.forEachIndexed { c, k ->
-                                ApKey(k, Modifier.width(ax(71)).then(if (r == 0 && c == 0) Modifier.focusRequester(ContentFocus.req) else Modifier)) {
-                                    SearchState.query = (SearchState.query + k.lowercase()).take(40)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(ax(10))) {
-                    ApKey("Space", Modifier.width(ax(275))) { if (SearchState.query.isNotEmpty() && !SearchState.query.endsWith(" ")) SearchState.query += " " }
-                    ApKey("Delete", Modifier.width(ax(275)).favKeys { SearchState.query = "" }) { SearchState.query = SearchState.query.dropLast(1) }
-                }
-                Text(raw = true, text = "Hold Delete to clear everything.", color = Color(0x80FFFFFF), fontSize = axs(18))
+    // tvOS look (prototype Search): what was typed in the middle, one row of keys below it, results underneath
+    var digits by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF18213A), Color(0xFF070A14), Color(0xFF04060B)), radius = 2100f, center = androidx.compose.ui.geometry.Offset(960f, 0f)))) {
+        Column(Modifier.fillMaxSize().padding(top = ax(40)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(22))) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(18))) {
+                MenuIcon(MenuLogic.SEARCH, Color(0x99FFFFFF), Modifier.size(ax(40)))
+                Text(raw = true, text = SearchState.query.ifEmpty { "Movies, series and channels" }, color = if (SearchState.query.isEmpty()) Color(0x66FFFFFF) else Color.White,
+                    fontSize = axs(48), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = ax(1300)))
             }
-            // Right: help, recent and popular while nothing is typed; the results once something is typed
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ax(40))) {
+            val keys = (if (digits) "1234567890" else "ABCDEFGHIJKLMNOPQRSTUVWXYZ").map { it.toString() }
+            Row(horizontalArrangement = Arrangement.spacedBy(ax(4))) {
+                keys.forEachIndexed { i, k ->
+                    ApKey(k, Modifier.width(if (digits) ax(110) else ax(56)).then(if (i == 0) Modifier.focusRequester(ContentFocus.req) else Modifier)) {
+                        SearchState.query = (SearchState.query + k.lowercase()).take(40)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(14))) {
+                ApKey("Space", Modifier.width(ax(200))) { if (SearchState.query.isNotEmpty() && !SearchState.query.endsWith(" ")) SearchState.query += " " }
+                ApKey("Delete", Modifier.width(ax(200)).favKeys { SearchState.query = "" }) { SearchState.query = SearchState.query.dropLast(1) }
+                ApKey(if (digits) "ABC" else "123", Modifier.width(ax(130))) { digits = !digits }
+                if (canVoice) ApKey("Say it", Modifier.width(ax(170))) { runCatching { voice.launch(VoiceSearch.intent()) }.onFailure { canVoice = false } }
+                Text(raw = true, text = "Hold Delete to clear", color = Color(0x80FFFFFF), fontSize = axs(19), modifier = Modifier.padding(start = ax(10)))
+            }
+            Column(Modifier.fillMaxWidth().weight(1f).padding(top = ax(20)), verticalArrangement = Arrangement.spacedBy(ax(34))) {
                 if (q.length < 2) {
-                    if (canVoice) ApVoiceCard { runCatching { voice.launch(VoiceSearch.intent()) }.onFailure { canVoice = false } }
                     val recent = AppSettings.searchHistory.take(6)
-                    if (recent.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(ax(18))) {
-                        Text(raw = true, text = "Recently searched", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(ax(14)), verticalArrangement = Arrangement.spacedBy(ax(14))) {
-                            recent.forEach { r -> ApChip(r, selected = false) { SearchState.query = r.take(40) } }
+                    if (recent.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(ax(16))) {
+                        Text(raw = true, text = "Recently searched", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = ax(106)))
+                        LazyRow(contentPadding = PaddingValues(horizontal = ax(106), vertical = ax(6)), horizontalArrangement = Arrangement.spacedBy(ax(14))) {
+                            items(recent, key = { it }) { r -> ApChip(r, selected = false) { SearchState.query = r.take(40) } }
                         }
                     }
-                    if (popular.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(ax(18))) {
-                        Text(raw = true, text = "Popular right now", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold)
-                        LazyRow(contentPadding = PaddingValues(vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(28))) {
+                    if (popular.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(ax(16))) {
+                        Text(raw = true, text = "Popular right now", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = ax(106)))
+                        LazyRow(contentPadding = PaddingValues(horizontal = ax(106), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(36))) {
                             items(popular, key = { it.id }) { x -> ApPosterCard(x) { open(x) } }
                         }
                     }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(14))) {
+                    Row(Modifier.padding(start = ax(106)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(14))) {
                         Text(raw = true, text = "Results", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold)
                         if (searching || portalBusy) Spinner(Color.White, Modifier.size(ax(22)))
                         if (portalBusy) Text(raw = true, text = "Looking on your provider too…", color = Color(0x80FFFFFF), fontSize = axs(18))
                     }
                     if (!searching && results.isEmpty() && !portalBusy) Text(raw = true,
                         text = "Nothing found yet. Try fewer letters" + (if (canVoice) ", or say the name." else "."),
-                        color = Color(0xB3FFFFFF), fontSize = axs(26), lineHeight = axs(38))
+                        color = Color(0xB3FFFFFF), fontSize = axs(26), lineHeight = axs(38), modifier = Modifier.padding(start = ax(106)))
                     LazyVerticalGrid(
-                        GridCells.Fixed(5), Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(top = ax(10), bottom = ax(120)),
-                        horizontalArrangement = Arrangement.spacedBy(ax(28)), verticalArrangement = Arrangement.spacedBy(ax(30))
+                        GridCells.Fixed(7), Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(start = ax(106), end = ax(106), top = ax(14), bottom = ax(120)),
+                        horizontalArrangement = Arrangement.spacedBy(ax(36)), verticalArrangement = Arrangement.spacedBy(ax(30))
                     ) {
                         items(results, key = { it.id }) { x -> Box(Modifier.restoreFocus(x.id)) { ApPosterCard(x) { open(x) } } }
                     }
@@ -180,24 +175,4 @@ private fun ApKey(label: String, modifier: Modifier, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Text(raw = true, text = label, color = if (f) Color.Black else Color.White, fontSize = axs(if (label.length > 1) 24 else 28), fontWeight = FontWeight.SemiBold, maxLines = 1) }
-}
-
-/** "Just say it": OK starts the voice search. */
-@Composable
-private fun ApVoiceCard(onClick: () -> Unit) {
-    var f by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(ax(28))).background(if (f) Color(0x29FFFFFF) else Color(0x12FFFFFF))
-            .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick)
-            .padding(horizontal = ax(40), vertical = ax(36)),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(30))
-    ) {
-        Box(Modifier.size(ax(110)).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            AppIcon(AIcon.Mic, Color.Black, size = ax(48))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(ax(8))) {
-            Text(raw = true, text = "Just say it", color = Color.White, fontSize = axs(36), fontWeight = FontWeight.Bold)
-            Text(raw = true, text = "Press OK here and say a movie, series or channel name.", color = Color(0xBFFFFFFF), fontSize = axs(24), lineHeight = axs(34))
-        }
-    }
 }

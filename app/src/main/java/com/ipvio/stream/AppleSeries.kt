@@ -347,14 +347,11 @@ private fun ApEpisodeCard(
     onFocus: () -> Unit, onToggleSeen: () -> Unit, onClick: () -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) 1.04f else 1f, label = "apep")
     val shape = RoundedCornerShape(ax(16))
     Column(Modifier.width(ax(400)), verticalArrangement = Arrangement.spacedBy(ax(8))) {
         Box(
             Modifier.width(ax(400)).height(ax(225))
-                .graphicsLayer { scaleX = s; scaleY = s; shadowElevation = if (f) 30f else 0f; this.shape = shape }
-                .clip(shape).background(Color(0xFF1B1E26))
-                .border(if (f) ax(4) else 0.dp, Color.White, shape)
+                .tvLift(f, shape, 1.08f).background(Color(0xFF1B1E26))
                 .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
                 .favKeys(onToggleSeen)
                 .clickable(onClick = onClick)
@@ -367,6 +364,7 @@ private fun ApEpisodeCard(
             if (frac > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(ax(14)).height(ax(6)).clip(RoundedCornerShape(50)).background(Color(0x40FFFFFF))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Color.White))
             }
+            TvShine(f)
         }
         val label = listOfNotNull(
             if (ep.season == 0) "Special ${ep.num}" else "Episode ${ep.num}",

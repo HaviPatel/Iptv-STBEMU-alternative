@@ -151,12 +151,14 @@ private fun TvTileFace(t: TvTile, focused: Boolean, modifier: Modifier, onFocus:
             .background(Brush.linearGradient(listOf(t.c1, t.c2)))
             .border(1.5.dp, Color(0x47FFFFFF), shape)
             .onFocusChanged { if (it.isFocused) onFocus() }
+            .trackFocus()
             .clickable(onClick = t.onClick),
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(0f to Color(0x38FFFFFF), 0.42f to Color.Transparent)))
         when {
             t.menuIcon != null -> MenuIcon(t.menuIcon, Color.White, Modifier.size(ax(76)))
+            t.icon == AIcon.Refresh -> RefreshGlyph(Color.White, ax(76))
             t.icon != null -> AppIcon(t.icon, Color.White, size = ax(76))
             t.text != null -> Text(raw = true, text = t.text, color = Color.White, fontSize = axs(54), fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, maxLines = 1)
         }

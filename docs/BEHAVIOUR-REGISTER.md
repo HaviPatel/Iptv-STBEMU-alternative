@@ -353,9 +353,40 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 ### B-044 tvOS-style home screen: Top Shelf, glass dock, tiles
 
-- Expected: with the Apple look on, Home is the tvOS-style tile screen without a bar on top. The glass dock holds For You, Movies, Series, Live TV and Search; below come My List, Hindi, South Dubbed, Kids, 4K HDR, Sports, News, Music, Recently Added (each only when it has titles or channels) and Settings. The Top Shelf above shows what the focused dock tile holds: For You = picture carousel (Left/Right switch, OK plays), Movies = Continue watching, Series = series carousel, Live TV = your channels, Search = recent searches and popular titles. For You opens the recommendation rows (Back returns). Back on the home screen goes to the first tile, then exits (with "press again" when that is on).
+- Expected: with the Apple look on, Home is the tvOS-style tile screen without a bar on top. The glass dock holds For You, Movies, Series, Live TV and Search; below come My List, Hindi, South Dubbed, Kids, 4K HDR, Sports, News, Music, Recently Added (each only when it has titles or channels), Refresh lists and Settings. The Top Shelf above shows what the focused dock tile holds: For You = picture carousel (Left/Right switch, OK plays), Movies = Continue watching, Series = series carousel, Live TV = your channels, Search = recent searches and popular titles. For You opens the recommendation rows (Back returns). Back on the home screen goes to the first tile, then exits (with "press again" when that is on).
 - Marker: `tab == 0 && apple && !forYou` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `internal fun TvHome(` in `app/src/main/java/com/ipvio/stream/TvHome.kt`
 - Test steps: start the app: the tiles show, focus on For You, the carousel above. Move to Movies: Continue watching appears above; Up focuses a card; OK resumes. Down to the second row: the page slides up. Hindi opens a list of Hindi titles; Sports opens Live TV on the sports channels. Back goes to For You; Back again exits. Turn the Apple look off: the classic home.
+- Status: not device tested.
+
+### B-045 Refresh lists really downloads the lists again
+
+- Expected: the Refresh button (round arrow in the top bar of Movies and Series, the "Refresh lists" tile on the home screen and the "Refresh lists" row in the Control Center) downloads the movie, series and channel lists from the provider right now, even when a saved copy exists. The saved lists stay on screen meanwhile. A banner at the top right shows "Refreshing your lists…" with the current step, then "Lists updated · N new movies · N new series", "Lists are up to date · nothing new" or "Couldn't refresh…" (saved lists kept). A second press while it runs does nothing; a load that is already running is waited for. Episodes of opened series are fetched again.
+- Marker: `suspend fun refreshNow(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `object ListRefresh` in `app/src/main/java/com/ipvio/stream/ListRefresh.kt`
+- Test steps: open Movies, move Up to the bar, press the round arrow: the icon turns and the banner shows the steps; afterwards the result line appears for a few seconds. Turn Wi-Fi off and press it again: "Couldn't refresh", the lists stay. Same from the home tile and from the Control Center.
+- Status: not device tested.
+
+### B-046 tvOS Movies and Series pages, glass tab bar, card focus
+
+- Expected: with the Apple look on, Movies and Series show a big picture (Play, More info, My List), a row of buttons (Categories, All movies/series, New, Top rated and imported lists), then Continue watching, Top picks, Popular, New, My list, Recently watched, Top rated and the provider categories. Rows with a full page end in a "See all" card. The tab bar at the top is a glass pill (Home, Movies, Series, Live TV, Search) with the clock on the left and Refresh, Settings and the profile circle on the right; it fades out while the page is scrolled down and comes back when it gets the focus. Cards in the Apple screens grow and lift with a light sweep when focused (no white ring). Big titles use the tall display font.
+- Marker: `tab in 1..2 && apple ->` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `fun Modifier.tvLift(` in `app/src/main/java/com/ipvio/stream/TvLook.kt`
+- Test steps: open Movies from the home tile: the big picture and the buttons show; Categories opens the category list; Down through the rows; the bar fades; Up to the top brings it back. Last card of "New movies" says "See all" and opens the full list. Same on Series.
+- Status: not device tested.
+
+### B-047 Control Center
+
+- Expected: on the home screen and the Movies/Series pages the menu button (three lines) opens the Control Center at the right: time and date, the profiles (OK switches, the app restarts into that profile), Refresh lists, Sleep timer (Off, 15, 30, 60, 90 min; closes the app when the time is up), Subtitles on/off, Movie language, Kids lock (hides adult categories; turning it off with a PIN set points to Settings), Search and Settings. The profile circle in the top bar opens it too. Back closes it and the focus returns to where it was. Cards that use the menu button themselves (Continue watching: remove) keep doing that.
+- Marker: `fun ControlCenterPanel(` in `app/src/main/java/com/ipvio/stream/TvControl.kt`
+- Marker: `e.key == Key.Menu) { ControlCenter.open` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Test steps: press the menu button on the home screen: the panel opens with focus on the first profile (or Refresh lists with one profile). Change the movie language and the subtitles, set a 15 min sleep timer (value counts down). Press Back: the panel closes, focus is back on the tile. Pick another profile: the app restarts into it.
+- Status: not device tested.
+
+### B-048 tvOS search: one row of keys
+
+- Expected: with the Apple look on, Search shows what was typed in the middle at the top, one row of letter keys below it (the "123" key switches to digits and back with "ABC"), then Space, Delete (hold to clear) and "Say it" (voice, where available). Below: recent searches and popular titles, or the results as a grid of posters. The provider is also asked for titles not in the list.
+- Marker: `ApKey(if (digits) "ABC" else "123"` in `app/src/main/java/com/ipvio/stream/AppleSearch.kt`
+- Test steps: open Search: focus on "A". Type "pus": results appear. "123" shows the digits. Hold Delete: the text clears. "Say it" opens the voice search.
 - Status: not device tested.
 

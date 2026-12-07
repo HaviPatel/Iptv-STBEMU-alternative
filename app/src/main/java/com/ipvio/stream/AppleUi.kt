@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -81,8 +83,8 @@ private val ApMuted = Color(0xB3FFFFFF)
 /** Height of the Apple-style top bar area (content of other screens starts below it). */
 val AppleBarH: Dp get() = ax(150)
 
-/** Tabs of the top bar, in order: Home, Live TV, Movies, Series. */
-val APPLE_TABS = listOf(MenuLogic.HOME, 3, 1, 2)
+/** Tabs of the top bar, in order (tvOS look): Home, Movies, Series, Live TV. */
+val APPLE_TABS = listOf(MenuLogic.HOME, 1, 2, 3)
 private fun appleLabel(id: Int) = when (id) { MenuLogic.HOME -> "Home"; 3 -> "Live TV"; 1 -> "Movies"; 2 -> "Series"; else -> "" }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -97,11 +99,14 @@ internal fun AppleTopBar(tab: Int, barFocused: Boolean, modifier: Modifier, anch
             .padding(start = ax(96), end = ax(96), top = ax(48))
     ) {
         Row(Modifier.fillMaxWidth().height(ax(76)), verticalAlignment = Alignment.CenterVertically) {
-            Text(raw = true, text = "IPVIO", modifier = Modifier.width(ax(260)), color = Color.White, fontSize = axs(30), fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+            Box(Modifier.width(ax(300))) { ApClock() }
             Spacer(Modifier.weight(1f))
             val pill = RoundedCornerShape(50)
+            // tvOS glass tab bar: frosted pill with a light top edge
             Row(
-                Modifier.clip(pill).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x24FFFFFF), pill).padding(ax(8)),
+                Modifier.clip(pill).background(Color(0x24FFFFFF)).border(1.dp, Color(0x29FFFFFF), pill)
+                    .drawBehind { drawLine(Color(0x73FFFFFF), androidx.compose.ui.geometry.Offset(size.height / 2, 1f), androidx.compose.ui.geometry.Offset(size.width - size.height / 2, 1f), 1.5f) }
+                    .padding(ax(8)),
                 horizontalArrangement = Arrangement.spacedBy(ax(6)), verticalAlignment = Alignment.CenterVertically
             ) {
                 for (id in APPLE_TABS) {
@@ -110,10 +115,12 @@ internal fun AppleTopBar(tab: Int, barFocused: Boolean, modifier: Modifier, anch
                 ApRound(MenuLogic.SEARCH, tab == MenuLogic.SEARCH, barFocused, ax(58), if (anchorId == MenuLogic.SEARCH) Modifier.focusRequester(activeFocus) else Modifier) { onPick(MenuLogic.SEARCH) }
             }
             Spacer(Modifier.weight(1f))
-            Row(Modifier.width(ax(260)), horizontalArrangement = Arrangement.spacedBy(ax(18), Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                ApClock()
+            Row(Modifier.width(ax(300)), horizontalArrangement = Arrangement.spacedBy(ax(16), Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                // Refresh: downloads the lists from the provider again (ListRefresh)
+                ApRefreshRound(barFocused) { ListRefresh.start(ctx) }
                 ApRound(MenuLogic.SETTINGS, tab == MenuLogic.SETTINGS, barFocused, ax(52), if (anchorId == MenuLogic.SETTINGS) Modifier.focusRequester(activeFocus) else Modifier) { onPick(MenuLogic.SETTINGS) }
-                ApAvatar { SettingsNav.openPage = SettingsNav.PROFILES; onPick(MenuLogic.SETTINGS) }
+                // Profile circle: opens the Control Center (profiles, sleep timer, subtitles, language, refresh)
+                ApAvatar { ControlCenter.open = true }
             }
         }
     }
@@ -151,6 +158,19 @@ private fun ApRound(menuId: Int, active: Boolean, barFocused: Boolean, size: Dp,
 }
 
 @Composable
+private fun ApRefreshRound(barFocused: Boolean, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val s by animateFloatAsState(if (f) 1.08f else 1f, label = "aprefresh")
+    Box(
+        Modifier.size(ax(52)).graphicsLayer { scaleX = s; scaleY = s }.clip(CircleShape)
+            .background(if (f) Color.White else Color(0x1FFFFFFF))
+            .onFocusChanged { f = it.isFocused }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { RefreshGlyph(if (f) Color.Black else Color.White.copy(alpha = if (barFocused) .9f else .82f), ax(24)) }
+}
+
+@Composable
 private fun ApAvatar(onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val name = Profiles.list.firstOrNull { it.id == Profiles.active }?.name ?: Profiles.list.firstOrNull()?.name ?: "Y"
@@ -183,7 +203,8 @@ internal fun AppleHome(
     heroWhy: (Item) -> String,
     resume: List<Pair<Entry, Item>>,
     rows: List<ApRow>,
-    onOpen: (Item) -> Unit, onPlay: (Item) -> Unit, onResume: (Entry, Item) -> Unit
+    onOpen: (Item) -> Unit, onPlay: (Item) -> Unit, onResume: (Entry, Item) -> Unit,
+    chips: List<Pair<String, () -> Unit>> = emptyList()
 ) {
     var idx by remember { mutableIntStateOf(0) }
     LaunchedEffect(heroes.size) { while (heroes.size > 1) { delay(8_000); idx = (idx + 1) % heroes.size } }
@@ -209,6 +230,14 @@ internal fun AppleHome(
                             Box(Modifier.width(if (i == idx) ax(36) else ax(10)).height(ax(10)).clip(RoundedCornerShape(50))
                                 .background(if (i == idx) Color.White else Color(0x66FFFFFF)).clickable { idx = i })
                         }
+                    }
+                }
+            }
+            // Movies/Series: ways into the whole catalogue (categories, all titles, new, top rated)
+            if (chips.isNotEmpty()) item(key = "chips") {
+                LazyRow(contentPadding = PaddingValues(horizontal = ax(96), vertical = ax(8)), horizontalArrangement = Arrangement.spacedBy(ax(14))) {
+                    itemsIndexed(chips, key = { _, c -> c.first }) { i, (label, act) ->
+                        ApChip(label, selected = false, modifier = (if (i == 0 && hero == null) Modifier.focusRequester(ContentFocus.req) else Modifier).restoreFocus("chip:$label")) { act() }
                     }
                 }
             }
@@ -244,8 +273,8 @@ private fun BoxScope.ApHeroText(item: Item, why: String, onOpen: (Item) -> Unit,
             val m = rememberMeta(c)
             Column(verticalArrangement = Arrangement.spacedBy(ax(20))) {
                 if (why.isNotEmpty()) Text(raw = true, text = why, color = ApWarm, fontSize = axs(22), fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(raw = true, text = c.title, color = Color.White, fontSize = axs(104), lineHeight = axs(104), fontFamily = Playfair, fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.5).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(raw = true, text = c.title, color = Color.White, fontSize = axs(120), lineHeight = axs(108), fontFamily = Bebas,
+                    letterSpacing = 5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 ApMetaLine(c, m)
                 m?.overview?.takeIf { it.isNotBlank() }?.let {
                     Text(raw = true, text = it, color = Color.White.copy(alpha = .86f), fontSize = axs(26), lineHeight = axs(37), maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -364,6 +393,25 @@ private fun ApItemRow(r: ApRow, onOpen: (Item) -> Unit) {
             items(r.items, key = { it.id }) { item ->
                 ApCard(item, wide = r.wide, sub = null, progress = -1f, modifier = Modifier.restoreFocus(item.id)) { onOpen(item) }
             }
+            r.onAll?.let { all -> item(key = "all") { ApMoreCard(r.wide, Modifier.restoreFocus("all:" + r.key), all) } }
+        }
+    }
+}
+
+/** Last card of a row: opens the whole list (glass tile with an arrow). */
+@Composable
+private fun ApMoreCard(wide: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(ax(16))
+    Box(
+        modifier.width(if (wide) ax(400) else ax(200)).height(if (wide) ax(225) else ax(300))
+            .tvLift(f, shape).background(if (f) Color.White else Color(0x1AFFFFFF))
+            .onFocusChanged { f = it.isFocused }.clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(12))) {
+            AppIcon(AIcon.Right, if (f) Color.Black else Color.White, size = ax(40))
+            Text(raw = true, text = "See all", color = if (f) Color.Black else Color.White, fontSize = axs(24), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -376,7 +424,6 @@ private fun ApItemRow(r: ApRow, onOpen: (Item) -> Unit) {
 @Composable
 private fun ApCard(item: Item, wide: Boolean, sub: String?, progress: Float, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) 1.06f else 1f, label = "apcard")
     val m = rememberMeta(item)
     val w = if (wide) ax(400) else ax(200)
     val h = if (wide) ax(225) else ax(300)
@@ -384,9 +431,7 @@ private fun ApCard(item: Item, wide: Boolean, sub: String?, progress: Float, mod
     Column(modifier.width(w), verticalArrangement = Arrangement.spacedBy(ax(12))) {
         Box(
             Modifier.width(w).height(h)
-                .graphicsLayer { scaleX = s; scaleY = s; shadowElevation = if (f) 30f else 0f; this.shape = shape }
-                .clip(shape).background(Color(0xFF1B1E26))
-                .border(if (f) ax(4) else 0.dp, Color.White, shape)
+                .tvLift(f, shape).background(Color(0xFF1B1E26))
                 .onFocusChanged { f = it.isFocused }
                 .trackFocus()
                 .clickable(onClick = onClick)
@@ -398,6 +443,7 @@ private fun ApCard(item: Item, wide: Boolean, sub: String?, progress: Float, mod
             if (progress >= 0f) Box(Modifier.align(Alignment.BottomStart).padding(start = ax(if (wide) 24 else 14), end = ax(if (wide) 24 else 14), bottom = ax(14)).fillMaxWidth().height(ax(6)).clip(RoundedCornerShape(50)).background(Color(0x4DFFFFFF))) {
                 Box(Modifier.fillMaxWidth(progress.coerceAtLeast(0.02f)).height(ax(6)).clip(RoundedCornerShape(50)).background(Color.White))
             }
+            TvShine(f)
         }
         if (wide) Text(raw = true, text = sub ?: item.title, color = ApMuted, fontSize = axs(20), maxLines = 1, overflow = TextOverflow.Ellipsis)
         else if (sub != null) Column(Modifier.height(ax(52)), verticalArrangement = Arrangement.spacedBy(ax(4))) {
@@ -414,32 +460,46 @@ private fun ApCard(item: Item, wide: Boolean, sub: String?, progress: Float, mod
     }
 }
 
-/** Colours of the profile circles (prototype Profiles.dc.html), one per profile slot. */
-private val PROFILE_COLORS = listOf(Color(0xFF7F77DD), Color(0xFF1D9E75), Color(0xFFEF9F27), Color(0xFFD85A30), Color(0xFF378ADD))
+/** Colours of the profile circles (tvOS prototype Profiles), one gradient per profile slot. */
+private val PROFILE_GRADIENTS = listOf(
+    Color(0xFF9F7AEA) to Color(0xFF5A3FD1), Color(0xFF4FD1C5) to Color(0xFF2B6CB0), Color(0xFFFF8A5B) to Color(0xFFD6336C),
+    Color(0xFFFFD84A) to Color(0xFFF08C1A), Color(0xFF34D27A) to Color(0xFF0E8A45)
+)
+
+/** Background of the circle of profile [id]. */
+internal fun profileBrush(id: Int): Brush = PROFILE_GRADIENTS[id.mod(PROFILE_GRADIENTS.size)].let { (a, b) -> Brush.linearGradient(listOf(a, b)) }
 
 /** Apple-style "Who's watching?": [start] = index of the active profile (gets [first] focus), [pick] = profile id. */
 @Composable
 internal fun ApProfilePicker(start: Int, first: FocusRequester, pick: (Int) -> Unit) {
     val ctx = LocalContext.current
-    Box(Modifier.fillMaxSize().background(Color(0xFF0B0D12))) {
-        Text(raw = true, text = "IPVIO", color = Color.White, fontSize = axs(30), fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = ax(96), top = ax(56)))
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF26304F), Color(0xFF0B0E18), Color(0xFF05070C)), radius = 2000f, center = androidx.compose.ui.geometry.Offset(960f, 200f)))) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(72))) {
-            Text(raw = true, text = "Who's watching?", color = Color.White, fontSize = axs(64), fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(14))) {
+                Text(raw = true, text = "Who's watching?", color = Color.White, fontSize = axs(72), fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
+                Text(raw = true, text = "Each person gets their own Continue Watching, My List and recommendations", color = Color(0xA6FFFFFF), fontSize = axs(24))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(ax(64)), verticalAlignment = Alignment.Top) {
                 Profiles.list.forEachIndexed { i, p ->
                     var f by remember { mutableStateOf(false) }
-                    val s by animateFloatAsState(if (f) 1.06f else 1f, label = "approf")
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ax(22))) {
-                        Box(
-                            Modifier.size(ax(244)).graphicsLayer { scaleX = s; scaleY = s }
-                                .border(if (f) ax(6) else 0.dp, Color.White, CircleShape).padding(ax(12))
-                                .clip(CircleShape).background(PROFILE_COLORS[p.id.mod(PROFILE_COLORS.size)])
-                                .then(if (i == start) Modifier.focusRequester(first) else Modifier)
-                                .onFocusChanged { f = it.isFocused }
-                                .clickable { pick(p.id) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(raw = true, text = Profiles.displayName(p).take(1).uppercase(), color = Color.White, fontSize = axs(96), fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(ax(244)), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.size(ax(220)).tvLift(f, CircleShape, 1.12f)
+                                    .background(profileBrush(p.id))
+                                    .then(if (i == start) Modifier.focusRequester(first) else Modifier)
+                                    .onFocusChanged { f = it.isFocused }
+                                    .clickable { pick(p.id) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(raw = true, text = Profiles.displayName(p).take(1).uppercase(), color = Color.White, fontSize = axs(96), fontWeight = FontWeight.Bold)
+                                TvShine(f)
+                            }
+                            // The profile in use carries a white check
+                            if (p.id == Profiles.active) Box(
+                                Modifier.align(Alignment.BottomEnd).padding(end = ax(14), bottom = ax(18)).size(ax(50)).clip(CircleShape).background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) { AppIcon(AIcon.Check, Color.Black, size = ax(26)) }
                         }
                         Text(raw = true, text = Profiles.displayName(p), color = if (f) Color.White else Color(0xBFFFFFFF), fontSize = axs(30), fontWeight = if (f) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                     }
@@ -459,7 +519,15 @@ internal fun ApProfilePicker(start: Int, first: FocusRequester, pick: (Int) -> U
                     }
                 }
             }
-            Text(raw = true, text = "Each profile keeps its own history, recommendations and My list.", color = Color(0x8CFFFFFF), fontSize = axs(22))
+        }
+        // Hint at the bottom (tvOS prototype): profiles can be switched any time from the Control Center
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = ax(80)).clip(RoundedCornerShape(50)).background(Color(0x1AFFFFFF))
+                .padding(horizontal = ax(26), vertical = ax(14)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ax(12))
+        ) {
+            AppIcon(AIcon.Lists, Color(0xCCFFFFFF), size = ax(24))
+            Text(raw = true, text = "Press the menu button any time to switch profiles in Control Center", color = Color(0xCCFFFFFF), fontSize = axs(20))
         }
     }
 }
