@@ -31,7 +31,7 @@ The assistant cannot run Gradle. The loop has been:
 4. **Every push to `main` publishes an update to the TV.** Do not push docs-only commits to `main`; leave them on the work branch until the next app change.
 5. `release.yml` is switched off in this copy. This differs from the `dev`/pull-request flow in `CLAUDE.md` section 16; the maintainer wants changes on the TV quickly. Ask before changing the flow.
 
-Per change, as `CLAUDE.md` requires: a JVM test where the logic allows (`*Logic.kt`, `app/src/test/java/com/ipvio/stream/`), a behaviour register entry (next free ID: **B-049**), `.claude/scripts/behaviour-check.sh` (82 markers, 0 missing at handoff), a line under `## Unreleased` in `CHANGELOG.md`, and a `WORK_STATE.md` entry. Nothing here is device tested unless the maintainer says so.
+Per change, as `CLAUDE.md` requires: a JVM test where the logic allows (`*Logic.kt`, `app/src/test/java/com/ipvio/stream/`), a behaviour register entry (next free ID: **B-050**), `.claude/scripts/behaviour-check.sh` (86 markers, 0 missing on 2026-12-09), a line under `## Unreleased` in `CHANGELOG.md`, and a `WORK_STATE.md` entry. Nothing here is device tested unless the maintainer says so.
 
 ## 3. Working with the maintainer
 
@@ -58,7 +58,7 @@ Design prototype: `docs/design/tvos-prototype/*.dc.html` (one board per screen: 
 | Movie page: language copies, trailer, cast, more like this | `AppleDetail.kt` | B-031, B-043 |
 | Series page: season by season loading for Stalker | `AppleSeries.kt`, `LazySeries.kt`, `StalkerApi.kt` (`seasonPlan`, `seasonStep`) | B-032, B-042 |
 | Player controls (movies, episodes) | `ApplePlayer.kt`, `PlayerScreen.kt` (`appleVod`) | B-033 |
-| Live TV: categories left, channel rows, live preview; guide colours | `AppleLive.kt`, `LiveTab.kt`, `PlayerGuide.kt` | B-034, B-035 |
+| Live TV: category chips, preview with the selected show, guide grid with now line and reminders (tvOS layout, 2026-12-09); TV guide colours | `AppleLive.kt`, `LiveTab.kt`, `LiveGridLogic.kt` (+ test), `PlayerGuide.kt` | B-034, B-049, B-035 |
 | Settings (six sections, classic settings behind "Advanced") | `AppleSettings.kt` | B-037 |
 | Categories grid, profile picker, person page | `CategoriesScreen.kt`, `AppleUi.kt`, `CastUi.kt`, `PersonFilmoLogic.kt` | B-038, B-039, B-040 |
 | Own recommendations, language copies of one title | `Reco.kt`, `RecoLogic.kt`, `LangVersionsLogic.kt` (+ tests) | B-043 |
@@ -70,10 +70,10 @@ Notes:
 
 ## 5. Open items
 
-Next design steps (the maintainer was asked "Live TV next?" and has not answered yet):
-1. **Live TV in the prototype layout** (`Live.dc.html`): category chips on top, preview at the top left with Now/Next on the right, glass guide grid with time ticks and a red "now" line, reminders.
+Next design steps:
+1. ~~Live TV in the prototype layout~~: done 2026-12-09 (B-034, B-049), not device tested. The grid needs programme info to be useful (see "what's on now" below).
 2. **Player** (`Player.dc.html`): info panel, glass timeline with scrub thumbnail, subtitles/audio/sound menus, "Ends at".
-3. A device pass with the maintainer over B-031 to B-048.
+3. A device pass with the maintainer over B-031 to B-049.
 
 Waiting on the maintainer:
 - **Live TV "what's on now"**: the provider sends no programme guide; the portal EPG is not read yet (only a "Stalker EPG probe" line goes to the Diagnostics log). Plan: portal `get_short_epg`, then a public XMLTV source (epgshare01), then the preview. Needs that log line or a go-ahead.

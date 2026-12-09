@@ -138,3 +138,12 @@ The full list with test steps is in `docs/tasks/WORK_STATE-history.md`, section 
 - Next: Live TV in the prototype layout (category chips on top, preview + info, guide grid with time ticks and red now line) and the player info panel / glass timeline; then a device pass.
 - Open with the maintainer: portal EPG for Live TV now-playing, title merging in search/categories, feature removal list, emulator ABIs/VPN drop, Playfair font now unused (can be removed to save space).
 
+## 2026-12-09 tvOS look, step 3 (Live TV guide grid)
+
+- Done: Live TV in the Apple look follows `docs/design/tvos-prototype/Live.dc.html`: category chips on top (same entries, menus and moves as the old column; Left/Right instead of Up/Down), preview 640×360 at the top left with the channel and the selected show on the right, glass panel with the guide grid (5 rows fit under the tab bar, the prototype has 6), half-hour labels, red now line, Left/Right through the shows, OK on a later show = reminder, OK on now = play. Channel search uses one row of keys (`ApKey` from `AppleSearch.kt`, now internal). Classic look unchanged (category item, list headers and channel rows are shared lambdas in `LiveTab.kt`).
+- Files: `AppleLive.kt` (chips, `ApGuide` state, grid row, time line, now line, preview, info, search keys; the old channel row, frame and "now" side removed), `LiveTab.kt` (layout split Apple/classic, guide state, keys), `LiveGridLogic.kt` + `LiveGridLogicTest` (new), `AppleSearch.kt` (`ApKey` internal). B-034 rewritten, B-049 new, CHANGELOG, TESTING T18.
+- Fixed on the way: the old Apple "now" side kept the previous channel's programme for the next channel (its `produceState` never reloaded once a list was set); the new info panel keeps one state per channel.
+- Checks: `LiveGridLogicTest` 15/15 here (Kotlin 2.0.21, JUnit 4.13.2); behaviour-check 86 markers, 0 missing. CI: see the next line. Not device tested.
+- Known limit: the maintainer's Stalker portal sends no programme info, so every row shows "No programme info" until the portal EPG (`get_short_epg`) is read. That is the open "what's on now" item in `HANDOFF.md`.
+- Next: player in the prototype layout (`Player.dc.html`), then a device pass over B-031 to B-049.
+

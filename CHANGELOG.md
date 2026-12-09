@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Live TV (Apple look): tvOS-style screen with category chips on top, the live preview next to the selected show, and a TV guide grid with half-hour labels and a red "now" line; Left/Right move through the shows, OK on a later show sets a reminder, OK on a show on now plays the channel; the channel search uses one row of keys. Channels without programme info show "No programme info" (B-034, B-049). Not device tested yet
 - Refresh button (Apple look): the round arrow in the top bar, the "Refresh lists" home tile and the Control Center download the lists from the provider again right away and show how many new movies and series came in (B-045)
 - Movies and Series (Apple look): tvOS-style pages with a big picture, buttons for Categories, All, New and Top rated, shelves of posters and "See all" cards; glass tab bar that fades while scrolling; cards lift with a light sweep instead of a white ring; tall display font for big titles (B-046)
 - Control Center (Apple look): the menu button opens a panel with profiles, Refresh lists, sleep timer, subtitles, movie language, kids lock, Search and Settings (B-047)
