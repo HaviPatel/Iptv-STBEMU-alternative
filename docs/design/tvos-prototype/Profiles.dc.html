@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who's watching</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070c}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.ease{transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,opacity .32s,background .32s}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05070c; font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div style="position: absolute; inset: -60px; filter: blur(60px) saturate(140%); opacity: .75">
+    <dc-import name="Poster" title="Kalki 2898 AD" kind="hero" w="{{ 2040 }}" h="{{ 1200 }}" hue="{{ 205 }}" v="{{ 5 }}" show-title="{{ false }}" hint-size="2040px,1200px"></dc-import>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(4,6,12,.45)"></div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 230px; display: flex; flex-direction: column; align-items: center; gap: 18px">
+    <div style="font-size: 66px; font-weight: 700; letter-spacing: -1px">Who's watching?</div>
+    <div style="font-size: 26px; color: rgba(255,255,255,.7)">Each profile keeps its own history, recommendations and My List.</div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 440px; display: flex; justify-content: center; gap: 72px">
+    <sc-for list="{{ people }}" as="p" hint-placeholder-count="5">
+      <a id="{{ p.id }}" href="Main.dc.html" onMouseEnter="{{ p.hover }}" aria-label="{{ p.name }}" style="display: flex; flex-direction: column; align-items: center; gap: 22px; width: 240px">
+        <div class="ease" style="position: relative; width: 220px; height: 220px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: {{ p.bg }}; {{ p.lift }}">
+          <div style="position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(160deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%)"></div>
+          <div style="position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), inset 0 3px 0 rgba(255,255,255,.4)"></div>
+          <sc-if value="{{ p.isAdd }}" hint-placeholder-val="{{ false }}">
+            <svg width="80" height="80" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"></path></svg>
+          </sc-if>
+          <sc-if value="{{ p.hasInitial }}" hint-placeholder-val="{{ true }}">
+            <span style="position: relative; font-size: 96px; font-weight: 700; text-shadow: 0 6px 18px rgba(0,0,0,.3)">{{ p.initial }}</span>
+          </sc-if>
+          <sc-if value="{{ p.isLast }}" hint-placeholder-val="{{ false }}">
+            <span style="position: absolute; right: 6px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(0,0,0,.4)">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" stroke="#000" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </span>
+          </sc-if>
+        </div>
+        <div style="{{ p.nameStyle }}">{{ p.name }}</div>
+        <div style="font-size: 20px; color: rgba(255,255,255,.65); margin-top: -12px; opacity: {{ p.subOpacity }}">{{ p.sub }}</div>
+      </a>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 90px; display: flex; justify-content: center">
+    <div style="display: flex; align-items: center; gap: 14px; padding: 14px 26px; border-radius: 40px; background: rgba(255,255,255,.1); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); font-size: 21px; color: rgba(255,255,255,.8)">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H4z M9 20h6" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"></path></svg>
+      Hold the TV button any time to switch profiles in Control Center
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { i: 2 };
+  data = [
+    { name: 'Mummy', initial: 'M', sub: 'Movies in Hindi', bg: 'linear-gradient(145deg,#ff8a5b,#d6336c)' },
+    { name: 'Papa', initial: 'P', sub: 'Movies in Gujarati, Hindi', bg: 'linear-gradient(145deg,#4fd1c5,#2b6cb0)' },
+    { name: 'Havi', initial: 'H', sub: 'Last used · Movies in English', bg: 'linear-gradient(145deg,#9f7aea,#5a3fd1)', last: true },
+    { name: 'Kids', initial: 'K', sub: 'Family titles only', bg: 'linear-gradient(145deg,#ffd84a,#f08c1a)' },
+    { name: 'Add profile', add: true, sub: 'Up to 5 profiles', bg: 'rgba(255,255,255,.10)' }
+  ];
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+  onKey = (e) => {
+    const k = e.key, i = this.state.i;
+    if (!['ArrowLeft', 'ArrowRight', 'Enter'].includes(k)) return;
+    e.preventDefault();
+    if (k === 'ArrowLeft') this.setState({ i: Math.max(0, i - 1) });
+    else if (k === 'ArrowRight') this.setState({ i: Math.min(this.data.length - 1, i + 1) });
+    else this.go('pf-' + i);
+  };
+  renderVals() {
+    const s = this.state;
+    return {
+      onKey: this.onKey,
+      people: this.data.map((p, j) => {
+        const f = s.i === j;
+        return {
+          ...p, id: 'pf-' + j, isAdd: !!p.add, hasInitial: !p.add, isLast: !!p.last,
+          lift: f ? 'transform: scale(1.14); box-shadow: 0 0 0 6px #fff, 0 30px 70px rgba(0,0,0,.55)' : 'transform: scale(1); box-shadow: 0 16px 40px rgba(0,0,0,.35)',
+          nameStyle: 'font-size: 32px; font-weight: ' + (f ? 700 : 500) + '; color: ' + (f ? '#fff' : 'rgba(255,255,255,.72)') + '; transition: color .3s',
+          subOpacity: f ? 1 : 0,
+          hover: () => this.setState({ i: j })
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

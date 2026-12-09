@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Movies browse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070c}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.glass{background:rgba(255,255,255,.10);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 20px 50px rgba(0,0,0,.3)}
+.ease{transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,opacity .32s,background .32s,color .32s}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05070c; font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div class="ease" style="position: absolute; left: 0; top: 0; width: 1920px; height: 2700px; transform: {{ scroll }}">
+    <div style="position: absolute; left: 0; top: 0; width: 1920px; height: 820px; overflow: hidden">
+      <dc-import name="Poster" title="Pushpa 2: The Rule" kind="hero" w="{{ 1920 }}" h="{{ 820 }}" hue="{{ 25 }}" v="{{ 3 }}" show-title="{{ false }}" hint-size="1920px,820px"></dc-import>
+      <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,7,12,.85) 0%, rgba(5,7,12,.3) 45%, rgba(5,7,12,0) 70%)"></div>
+      <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,12,.5) 0%, rgba(5,7,12,0) 22%, rgba(5,7,12,0) 60%, #05070c 100%)"></div>
+    </div>
+    <div style="position: absolute; left: 106px; top: 280px; width: 1120px; display: flex; flex-direction: column; gap: 18px">
+      <div style="font-size: 22px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,.75)">New in Hindi · Dubbed</div>
+      <div style="font-family: 'Bebas Neue', Inter, sans-serif; font-size: 120px; letter-spacing: 5px; line-height: .9">Pushpa 2: The Rule</div>
+      <div style="display: flex; align-items: center; gap: 14px; font-size: 25px; color: rgba(255,255,255,.85)">
+        <span>2024</span><span>·</span><span>Action drama</span><span>·</span><span>3 h 20 min</span><span>·</span><span>U/A 16+</span>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">4K</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">DOLBY VISION</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">DOLBY ATMOS</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">CC</span>
+      </div>
+      <div style="font-size: 24px; line-height: 1.45; color: rgba(255,255,255,.82); width: 820px">Pushpa's grip on the red sandalwood trade tightens, and so does the circle of enemies who want him gone.</div>
+      <div style="display: flex; gap: 18px; margin-top: 8px">
+        <sc-for list="{{ heroBtns }}" as="b" hint-placeholder-count="3">
+          <a id="{{ b.id }}" href="{{ b.href }}" onMouseEnter="{{ b.hover }}" onClick="{{ b.act }}" aria-label="{{ b.aria }}" class="ease" style="display: flex; align-items: center; gap: 12px; height: 72px; padding: {{ b.pad }}; border-radius: 22px; font-size: 26px; font-weight: 700; {{ b.look }}">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ b.d }}" stroke="{{ b.fg }}" fill="{{ b.fill }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <sc-if value="{{ b.hasText }}" hint-placeholder-val="{{ true }}"><span>{{ b.text }}</span></sc-if>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+      <div style="{{ r.pos }}">
+        <div style="font-size: 30px; font-weight: 700; margin-left: 106px; margin-bottom: 26px">{{ r.title }}</div>
+        <div class="ease" style="display: flex; gap: 40px; padding-left: 106px; transform: {{ r.shift }}">
+          <sc-for list="{{ r.cards }}" as="c" hint-placeholder-count="6">
+            <a id="{{ c.id }}" href="Detail.dc.html" onMouseEnter="{{ c.hover }}" aria-label="{{ c.title }}" style="display: flex; flex-direction: column; gap: 14px; flex: none; width: {{ c.w }}">
+              <div class="ease" style="position: relative; width: {{ c.w }}; height: {{ c.h }}; border-radius: 18px; overflow: hidden; {{ c.lift }}">
+                <dc-import name="Poster" title="{{ c.title }}" kind="{{ c.kind }}" w="{{ c.pw }}" h="{{ c.ph }}" hue="{{ c.hue }}" v="{{ c.v }}" show-title="{{ true }}" badge="{{ c.badge }}" hint-size="{{ c.hint }}"></dc-import>
+                <div class="ease" style="position: absolute; inset: 0; {{ c.spec }}"></div>
+                <sc-if value="{{ c.hasProgress }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3)"><div style="width: {{ c.p }}; height: 6px; border-radius: 3px; background: #fff"></div></div>
+                </sc-if>
+              </div>
+              <div class="ease" style="opacity: {{ c.textOpacity }}">
+                <div style="font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ c.title }}</div>
+                <div style="font-size: 18px; color: rgba(255,255,255,.62); margin-top: 6px; white-space: nowrap">{{ c.sub }}</div>
+              </div>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div class="ease" style="position: absolute; left: 0; right: 0; top: 40px; display: flex; justify-content: center; opacity: {{ tabsOpacity }}; transform: {{ tabsY }}">
+    <div class="glass" style="display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 44px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="6">
+        <a id="{{ t.id }}" href="{{ t.href }}" onMouseEnter="{{ t.hover }}" onClick="{{ t.act }}" aria-label="{{ t.label }}" class="ease" style="display: flex; align-items: center; justify-content: center; height: 60px; padding: 0 28px; border-radius: 32px; font-size: 24px; font-weight: 600; {{ t.look }}">
+          <sc-if value="{{ t.isIcon }}" hint-placeholder-val="{{ false }}">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M16 16l5 5" stroke="{{ t.fg }}" stroke-width="2" fill="none" stroke-linecap="round"></path></svg>
+          </sc-if>
+          <sc-if value="{{ t.isText }}" hint-placeholder-val="{{ true }}"><span>{{ t.label }}</span></sc-if>
+        </a>
+      </sc-for>
+    </div>
+  </div>
+  <a id="b-back" href="Main.dc.html" style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0">Home</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { row: 0, col: 0, tab: 1, added: false, memo: {} };
+  tabDefs = [
+    { label: 'For You', href: '#' }, { label: 'Movies', href: '#' }, { label: 'Series', href: 'Series.dc.html' },
+    { label: 'Live TV', href: 'Live.dc.html' }, { label: 'My List', href: '#' }, { label: 'Search', href: 'Search.dc.html', icon: true }
+  ];
+  rowDefs = [
+    { title: 'Continue Watching', wide: true, top: 840, items: [
+      { title: 'Avengers: Endgame', sub: '1 h 12 min left', p: '42%', hue: 240, v: 3 },
+      { title: 'Spider-Man: Brand New Day', sub: '38 min left', p: '70%', hue: 350, v: 1 },
+      { title: 'Drishyam 2', sub: '1 h 51 min left', p: '12%', hue: 160, v: 4 },
+      { title: 'Interstellar', sub: '2 h 2 min left', p: '28%', hue: 30, v: 5 },
+      { title: 'Jawan', sub: '22 min left', p: '88%', hue: 45, v: 3 } ] },
+    { title: 'Top Picks for You', top: 1230, items: [
+      { title: 'Dhurandhar', sub: '2025 · Action', hue: 12, v: 3, badge: '4K' },
+      { title: 'Kalki 2898 AD', sub: '2024 · Sci-fi', hue: 205, v: 5, badge: '4K' },
+      { title: 'Stree 2', sub: '2024 · Horror comedy', hue: 285, v: 2 },
+      { title: 'Animal', sub: '2023 · Crime drama', hue: 0, v: 1, badge: '4K' },
+      { title: 'Laapataa Ladies', sub: '2024 · Comedy', hue: 95, v: 0 },
+      { title: '12th Fail', sub: '2023 · Drama', hue: 40, v: 0 },
+      { title: 'Chhaava', sub: '2025 · Historical', hue: 15, v: 3, badge: '4K' },
+      { title: 'Sitaare Zameen Par', sub: '2025 · Sports drama', hue: 180, v: 4 } ] },
+    { title: 'Hindi Hits', top: 1710, items: [
+      { title: 'Pathaan', sub: '2023 · Spy thriller', hue: 200, v: 3 }, { title: 'Gadar 2', sub: '2023 · Action', hue: 30, v: 0 },
+      { title: 'Tumbbad', sub: '2018 · Horror', hue: 120, v: 1 }, { title: 'Drishyam', sub: '2015 · Thriller', hue: 160, v: 4 },
+      { title: 'Dangal', sub: '2016 · Sports', hue: 20, v: 0 }, { title: '3 Idiots', sub: '2009 · Comedy', hue: 55, v: 2 },
+      { title: 'Andhadhun', sub: '2018 · Thriller', hue: 260, v: 1 } ] },
+    { title: 'South Movies · Hindi Dubbed', top: 2190, items: [
+      { title: 'Leo', sub: '2023 · Tamil · Hindi', hue: 200, v: 4 }, { title: 'Devara', sub: '2024 · Telugu · Hindi', hue: 190, v: 4 },
+      { title: 'KGF Chapter 2', sub: '2022 · Kannada · Hindi', hue: 35, v: 3 }, { title: 'Kanguva', sub: '2024 · Tamil · Hindi', hue: 15, v: 0 },
+      { title: 'Salaar', sub: '2023 · Telugu · Hindi', hue: 10, v: 3 }, { title: 'RRR', sub: '2022 · Telugu · Hindi', hue: 25, v: 5 },
+      { title: 'Vikram', sub: '2022 · Tamil · Hindi', hue: 0, v: 1 } ] }
+  ];
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+  colOf(row) { return this.state.memo[row] ?? 0; }
+  onKey = (e) => {
+    const k = e.key, s = this.state;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Backspace'].includes(k)) return;
+    e.preventDefault();
+    if (k === 'Escape' || k === 'Backspace') return this.go('b-back');
+    const max = s.row === -1 ? this.tabDefs.length - 1 : s.row === 0 ? 2 : this.rowDefs[s.row - 1].items.length - 1;
+    const memo = { ...s.memo, [s.row]: s.col };
+    if (k === 'ArrowLeft') this.setState({ col: Math.max(0, s.col - 1) });
+    else if (k === 'ArrowRight') this.setState({ col: Math.min(max, s.col + 1) });
+    else if (k === 'ArrowUp' && s.row > -1) { const r = s.row - 1; this.setState({ row: r, col: r === -1 ? s.tab : (memo[r] ?? 0), memo }); }
+    else if (k === 'ArrowDown' && s.row < this.rowDefs.length) { const r = s.row + 1; this.setState({ row: r, col: memo[r] ?? 0, memo }); }
+    else if (k === 'Enter') {
+      if (s.row === -1) { const t = this.tabDefs[s.col]; if (t.href === '#') this.setState({ tab: s.col }); else this.go('b-t' + s.col); }
+      else if (s.row === 0) { if (s.col === 2) this.setState({ added: !s.added }); else this.go('b-h' + s.col); }
+      else this.go('b-r' + s.row + '-' + s.col);
+    }
+  };
+  renderVals() {
+    const s = this.state;
+    const offs = [0, 0, -480, -950, -1430, -1910];
+    const scroll = 'translateY(' + offs[s.row + 1] + 'px)';
+    const lift = (f) => f ? 'transform: scale(1.1); box-shadow: 0 34px 60px rgba(0,0,0,.65); z-index: 2' : 'transform: scale(1); box-shadow: 0 10px 26px rgba(0,0,0,.35)';
+    const spec = (f) => 'background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.26) 46%, rgba(255,255,255,0) 62%); opacity: ' + (f ? 1 : 0);
+    const btn = (j, f, extra) => ({
+      id: 'b-h' + j, hover: () => this.setState({ row: 0, col: j }),
+      look: f ? 'background: #fff; color: #000; transform: scale(1.08); box-shadow: 0 20px 40px rgba(0,0,0,.45)' : 'background: rgba(255,255,255,.14); color: #fff; transform: scale(1); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px)',
+      fg: f ? '#000' : '#fff', ...extra
+    });
+    const hb = [
+      btn(0, s.row === 0 && s.col === 0, { text: 'Play', hasText: true, href: 'Player.dc.html', d: 'M7 4v16l13-8z', fill: s.row === 0 && s.col === 0 ? '#000' : '#fff', pad: '0 34px', aria: 'Play' }),
+      btn(1, s.row === 0 && s.col === 1, { text: 'More info', hasText: true, href: 'Detail.dc.html', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z M12 11v6 M12 7.5v.5', fill: 'none', pad: '0 30px', aria: 'More info' }),
+      btn(2, s.row === 0 && s.col === 2, { text: '', hasText: false, href: '#', d: s.added ? 'M5 12l5 5 9-10' : 'M12 5v14 M5 12h14', fill: 'none', pad: '0 23px', aria: s.added ? 'In My List' : 'Add to My List' })
+    ].map((b, j) => ({ ...b, act: (e) => { if (j === 2) { e.preventDefault(); this.setState({ added: !s.added }); } } }));
+    const rows = this.rowDefs.map((r, ri) => {
+      const row = ri + 1;
+      const focusedRow = s.row === row;
+      const col = focusedRow ? s.col : (s.memo[row] ?? 0);
+      const cw = r.wide ? 400 : 220, ch = r.wide ? 225 : 330;
+      const visible = r.wide ? 4 : 6;
+      const shift = col > visible - 1 ? 'translateX(' + (-(col - visible + 1) * (cw + 40)) + 'px)' : 'translateX(0)';
+      return {
+        title: r.title, shift,
+        pos: 'position: absolute; left: 0; top: ' + r.top + 'px; width: 1920px',
+        cards: r.items.map((c, j) => {
+          const f = focusedRow && s.col === j;
+          return {
+            ...c, id: 'b-r' + row + '-' + j, kind: r.wide ? 'wide' : 'poster', badge: c.badge || '',
+            w: cw + 'px', h: ch + 'px', pw: cw, ph: ch, hint: cw + 'px,' + ch + 'px',
+            hasProgress: !!c.p, lift: lift(f), spec: spec(f), textOpacity: r.wide || f ? 1 : 0,
+            hover: () => this.setState({ row, col: j })
+          };
+        })
+      };
+    });
+    const tabs = this.tabDefs.map((t, j) => {
+      const f = s.row === -1 && s.col === j;
+      const sel = s.tab === j;
+      return {
+        ...t, id: 'b-t' + j, isIcon: !!t.icon, isText: !t.icon, fg: f ? '#000' : '#fff',
+        look: f ? 'background: #fff; color: #000; transform: scale(1.06)' : sel ? 'background: rgba(255,255,255,.18); color: #fff; transform: scale(1)' : 'background: transparent; color: rgba(255,255,255,.75); transform: scale(1)',
+        hover: () => this.setState({ row: -1, col: j }),
+        act: (e) => { if (t.href === '#') { e.preventDefault(); this.setState({ tab: j }); } }
+      };
+    });
+    return {
+      onKey: this.onKey, scroll, rows, tabs, heroBtns: hb,
+      tabsOpacity: s.row <= 0 ? 1 : 0, tabsY: s.row <= 0 ? 'translateY(0)' : 'translateY(-30px)'
+    };
+  }
+}
+</script>
+</body>
+</html>

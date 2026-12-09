@@ -1,0 +1,29 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-02T14:19:37Z"},
+  "title": "IPVIO tvOS prototype",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1920, "h": 1080, "title": "Home screen · Top Shelf", "is_interactive": true},
+    "Profiles.dc.html": {"x": 2000, "y": 0, "w": 1920, "h": 1080, "title": "Who's watching", "is_interactive": true},
+    "Control.dc.html": {"x": 4000, "y": 0, "w": 1920, "h": 1080, "title": "Control Center", "is_interactive": true},
+    "Browse.dc.html": {"x": 0, "y": 1500, "w": 1920, "h": 1080, "title": "Movies · browse", "is_interactive": true},
+    "Detail.dc.html": {"x": 2000, "y": 1500, "w": 1920, "h": 1080, "title": "Movie page", "is_interactive": true},
+    "Series.dc.html": {"x": 4000, "y": 1500, "w": 1920, "h": 1080, "title": "Series page", "is_interactive": true},
+    "Player.dc.html": {"x": 0, "y": 3000, "w": 1920, "h": 1080, "title": "Player · glass controls", "is_interactive": true},
+    "Live.dc.html": {"x": 2000, "y": 3000, "w": 1920, "h": 1080, "title": "Live TV · guide", "is_interactive": true},
+    "Search.dc.html": {"x": 4000, "y": 3000, "w": 1920, "h": 1080, "title": "Search", "is_interactive": true},
+    "Settings.dc.html": {"x": 0, "y": 4500, "w": 1920, "h": 1080, "title": "Settings", "is_interactive": true},
+    "Poster.dc.html": {"x": 2000, "y": 4500, "w": 300, "h": 450, "title": "Poster art (part)"}
+  },
+  "order": ["Main.dc.html", "Profiles.dc.html", "Control.dc.html", "Browse.dc.html", "Detail.dc.html", "Series.dc.html", "Player.dc.html", "Live.dc.html", "Search.dc.html", "Settings.dc.html", "Poster.dc.html"],
+  "notes": {
+    "t1": {"x": 0, "y": -300, "text": "Home & system", "kind": "title1", "maxW": 5920},
+    "t2": {"x": 0, "y": 1200, "text": "Browse & watch", "kind": "title1", "maxW": 5920},
+    "t3": {"x": 0, "y": 2700, "text": "Playback, Live TV & search", "kind": "title1", "maxW": 5920},
+    "t4": {"x": 0, "y": 4200, "text": "Settings & parts", "kind": "title1", "maxW": 5920},
+    "how": {"x": 2500, "y": 4500, "w": 520, "text": "How to try it: press Play on an artboard, click the screen once, then use the arrow keys like the remote. Enter = select, Esc = back, C = Control Center. The mouse works too: hover = focus, click = select.", "size": "l", "fill": "blue"}
+  },
+  "designSystems": []
+}

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Series page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070c}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.glass{background:rgba(255,255,255,.10);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 24px 60px rgba(0,0,0,.35)}
+.ease{transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,opacity .32s,background .32s,color .32s}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05070c; font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div class="ease" style="position: absolute; left: 0; top: 0; width: 1920px; height: 2100px; transform: {{ scroll }}">
+    <div style="position: absolute; left: 0; top: 0; width: 1920px; height: 1000px; overflow: hidden">
+      <dc-import name="Poster" title="Monsoon Lane" kind="hero" w="{{ 1920 }}" h="{{ 1000 }}" hue="{{ 175 }}" v="{{ 4 }}" show-title="{{ false }}" hint-size="1920px,1000px"></dc-import>
+      <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,7,12,.92) 0%, rgba(5,7,12,.5) 40%, rgba(5,7,12,0) 70%)"></div>
+      <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,12,0) 40%, #05070c 92%)"></div>
+    </div>
+
+    <div style="position: absolute; left: 106px; top: 170px; width: 980px; display: flex; flex-direction: column; gap: 18px">
+      <div style="font-family: 'Playfair Display', serif; font-weight: 800; font-size: 128px; line-height: .95; letter-spacing: -1px">Monsoon Lane</div>
+      <div style="display: flex; align-items: center; gap: 14px; font-size: 25px; color: rgba(255,255,255,.88)">
+        <span>2021 – 2025</span><span>·</span><span>Family drama</span><span>·</span><span>4 seasons</span><span>·</span>
+        <span style="border: 1.5px solid rgba(255,255,255,.7); border-radius: 6px; padding: 1px 8px; font-size: 19px; font-weight: 700">U/A 13+</span>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">4K</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">HDR10</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">HINDI</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">CC</span>
+      </div>
+      <div style="font-size: 25px; line-height: 1.45; color: rgba(255,255,255,.85); width: 900px">Three families share one narrow lane, one leaking roof and a tea stall that has outlived every argument between them.</div>
+      <div style="display: flex; gap: 18px; margin-top: 14px">
+        <sc-for list="{{ btns }}" as="b" hint-placeholder-count="3">
+          <a id="{{ b.id }}" href="{{ b.href }}" onMouseEnter="{{ b.hover }}" onClick="{{ b.act }}" aria-label="{{ b.aria }}" class="ease" style="display: flex; align-items: center; gap: 12px; height: 76px; padding: {{ b.pad }}; border-radius: 24px; font-size: 26px; font-weight: 700; {{ b.look }}">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ b.d }}" stroke="{{ b.fg }}" fill="{{ b.fill }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <sc-if value="{{ b.hasText }}" hint-placeholder-val="{{ true }}"><span>{{ b.text }}</span></sc-if>
+          </a>
+        </sc-for>
+      </div>
+      <div style="width: 520px; display: flex; align-items: center; gap: 14px">
+        <div style="flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.25)"><div style="width: 46%; height: 6px; border-radius: 3px; background: #fff"></div></div>
+        <span style="font-size: 20px; color: rgba(255,255,255,.7)">S4 E3 · 24 min left</span>
+      </div>
+    </div>
+
+    <div style="position: absolute; left: 106px; top: 880px; right: 106px; display: flex; align-items: center; justify-content: space-between">
+      <div class="glass" style="display: flex; gap: 6px; padding: 8px; border-radius: 40px">
+        <sc-for list="{{ seasons }}" as="t" hint-placeholder-count="4">
+          <button type="button" onMouseEnter="{{ t.hover }}" class="ease" style="all: unset; cursor: pointer; height: 56px; padding: 0 28px; border-radius: 30px; display: flex; align-items: center; font-size: 23px; font-weight: 600; {{ t.look }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+      <div style="font-size: 22px; color: rgba(255,255,255,.65)">{{ epCount }}</div>
+    </div>
+
+    <div class="ease" style="position: absolute; left: 106px; top: 980px; display: flex; gap: 40px; transform: {{ epShift }}">
+      <sc-for list="{{ eps }}" as="e" hint-placeholder-count="5">
+        <a id="{{ e.id }}" href="Player.dc.html" onMouseEnter="{{ e.hover }}" aria-label="{{ e.name }}" style="display: flex; flex-direction: column; gap: 12px; width: 400px; flex: none">
+          <div class="ease" style="position: relative; width: 400px; height: 225px; border-radius: 18px; overflow: hidden; {{ e.lift }}">
+            <dc-import name="Poster" title="{{ e.name }}" kind="wide" w="{{ 400 }}" h="{{ 225 }}" hue="{{ e.hue }}" v="{{ e.v }}" show-title="{{ false }}" hint-size="400px,225px"></dc-import>
+            <div class="ease" style="position: absolute; inset: 0; {{ e.spec }}"></div>
+            <sc-if value="{{ e.watched }}" hint-placeholder-val="{{ false }}">
+              <span class="glass" style="position: absolute; right: 14px; top: 14px; width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+            </sc-if>
+            <sc-if value="{{ e.inProgress }}" hint-placeholder-val="{{ false }}">
+              <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3)"><div style="width: 46%; height: 6px; border-radius: 3px; background: #fff"></div></div>
+            </sc-if>
+          </div>
+          <div style="font-size: 18px; font-weight: 700; color: rgba(255,255,255,.55); letter-spacing: .5px">{{ e.label }}</div>
+          <div style="font-size: 23px; font-weight: 600; margin-top: -4px">{{ e.name }}</div>
+          <div class="ease" style="font-size: 18px; line-height: 1.4; color: rgba(255,255,255,.65); opacity: {{ e.descOpacity }}">{{ e.desc }}</div>
+        </a>
+      </sc-for>
+    </div>
+
+    <div style="position: absolute; left: 0; top: 1440px; width: 1920px">
+      <div style="font-size: 30px; font-weight: 700; margin-left: 106px; margin-bottom: 26px">Cast</div>
+      <div style="display: flex; gap: 46px; padding-left: 106px">
+        <sc-for list="{{ cast }}" as="p" hint-placeholder-count="6">
+          <button type="button" onMouseEnter="{{ p.hover }}" aria-label="{{ p.name }}" style="all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 170px">
+            <span class="ease" style="width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; background: {{ p.bg }}; {{ p.lift }}">{{ p.initials }}</span>
+            <span style="font-size: 21px; font-weight: 600; text-align: center">{{ p.name }}</span>
+            <span style="font-size: 18px; color: rgba(255,255,255,.55); margin-top: -8px">{{ p.role }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+  <a id="s-back" href="Main.dc.html" style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0">Back</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { row: 0, col: 0, season: 3, added: false, memo: { 1: 3, 2: 2 } };
+  names = [
+    ['The Leak', 'Tea for Six', 'Borrowed Ladder', 'The Wedding Tent', 'Power Cut', 'Exam Week', 'The Visitor', 'Last Rain'],
+    ['New Tenant', 'The Water Tank', 'Cricket on the Roof', 'Lost Keys', 'Diwali Lights', 'The Loan', 'Old Letters', 'Moving Day'],
+    ['Back to the Lane', 'The Stall Closes', 'A Quiet Deal', 'Night Market', 'The Fever', 'Monsoon Again', 'Two Weddings', 'The Promise'],
+    ['First Storm', 'Crossing at Dawn', 'Tea at the Border', 'The Rooftop', 'What the River Kept', 'The Festival', 'The Land Deal', 'Homecoming']
+  ];
+  descs = [
+    'The first storm closes the road and the families are stuck with each other.',
+    'An old argument comes back the night the water reaches the kitchen.',
+    'The children map the flood while the adults pretend not to worry.',
+    'Supplies run low and the lane has to trade with its rivals.',
+    'A stranger arrives with an offer nobody can afford to refuse.',
+    'The festival brings everyone back, old enemies included.',
+    'The families split over who should sign the land deal.',
+    'The road reopens, but not everyone wants to leave.'
+  ];
+  castDefs = [
+    { name: 'Asha Rao', role: 'Meera', initials: 'AR', bg: 'linear-gradient(145deg,#7a4a5c,#3b202a)' },
+    { name: 'Dev Malhotra', role: 'Ravi', initials: 'DM', bg: 'linear-gradient(145deg,#5c6b7a,#2a323b)' },
+    { name: 'Kiran Joshi', role: 'Dadi', initials: 'KJ', bg: 'linear-gradient(145deg,#6b5a4a,#33281f)' },
+    { name: 'Sameer Khan', role: 'Imran', initials: 'SK', bg: 'linear-gradient(145deg,#4a6b5c,#20332a)' },
+    { name: 'Tara Iyer', role: 'Lata', initials: 'TI', bg: 'linear-gradient(145deg,#5a4a6b,#2a2033)' },
+    { name: 'Neel Bose', role: 'Director', initials: 'NB', bg: 'linear-gradient(145deg,#4a5a7a,#20283b)' }
+  ];
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+  onKey = (e) => {
+    const k = e.key, s = this.state;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Backspace'].includes(k)) return;
+    e.preventDefault();
+    if (k === 'Escape' || k === 'Backspace') return this.go('s-back');
+    const counts = [2, 4, 8, this.castDefs.length];
+    const memo = { ...s.memo, [s.row]: s.col };
+    if (k === 'ArrowLeft') { const c = Math.max(0, s.col - 1); this.setState(s.row === 1 ? { col: c, season: c } : { col: c }); }
+    else if (k === 'ArrowRight') { const c = Math.min(counts[s.row] - 1, s.col + 1); this.setState(s.row === 1 ? { col: c, season: c } : { col: c }); }
+    else if (k === 'ArrowUp' && s.row > 0) { const r = s.row - 1; this.setState({ row: r, col: r === 1 ? s.season : (memo[r] ?? 0), memo }); }
+    else if (k === 'ArrowDown' && s.row < 3) { const r = s.row + 1; this.setState({ row: r, col: r === 1 ? s.season : (r === 2 ? (s.season === 3 ? 2 : 0) : (memo[r] ?? 0)), memo }); }
+    else if (k === 'Enter') {
+      if (s.row === 0) { if (s.col === 1) this.setState({ added: !s.added }); else this.go('s-b0'); }
+      else if (s.row === 2) this.go('s-e' + s.col);
+    }
+  };
+  renderVals() {
+    const s = this.state;
+    const look = (f) => f ? 'background: #fff; color: #000; transform: scale(1.08); box-shadow: 0 20px 44px rgba(0,0,0,.5)' : 'background: rgba(255,255,255,.14); color: #fff; transform: scale(1); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px)';
+    const defs = [
+      { text: 'Resume S4 E3', href: 'Player.dc.html', d: 'M7 4v16l13-8z', solid: true, pad: '0 38px', aria: 'Resume season 4 episode 3' },
+      { text: '', href: '#', d: s.added ? 'M5 12l5 5 9-10' : 'M12 5v14 M5 12h14', pad: '0 25px', aria: s.added ? 'In My List' : 'Add to My List' }
+    ];
+    const lift = (f) => f ? 'transform: scale(1.08); box-shadow: 0 30px 56px rgba(0,0,0,.6)' : 'transform: scale(1); box-shadow: 0 10px 24px rgba(0,0,0,.3)';
+    const epCol = s.row === 2 ? s.col : (s.season === 3 ? 2 : 0);
+    return {
+      onKey: this.onKey,
+      scroll: s.row === 0 ? 'translateY(0)' : s.row <= 2 ? 'translateY(-560px)' : 'translateY(-900px)',
+      btns: defs.map((b, j) => {
+        const f = s.row === 0 && s.col === j;
+        return {
+          ...b, id: 's-b' + j, hasText: !!b.text, look: look(f), fg: f ? '#000' : '#fff', fill: b.solid ? (f ? '#000' : '#fff') : 'none',
+          hover: () => this.setState({ row: 0, col: j }),
+          act: (e) => { if (b.href === '#') { e.preventDefault(); this.setState({ added: !s.added }); } }
+        };
+      }),
+      seasons: [0, 1, 2, 3].map((j) => {
+        const f = s.row === 1 && s.col === j;
+        return {
+          label: 'Season ' + (j + 1),
+          look: f ? 'background: #fff; color: #000; transform: scale(1.05)' : s.season === j ? 'background: rgba(255,255,255,.22); color: #fff; transform: scale(1)' : 'background: transparent; color: rgba(255,255,255,.72); transform: scale(1)',
+          hover: () => this.setState({ row: 1, col: j, season: j })
+        };
+      }),
+      epCount: 'Season ' + (s.season + 1) + ' · 8 episodes',
+      epShift: epCol > 3 ? 'translateX(' + (-(epCol - 3) * 440) + 'px)' : 'translateX(0)',
+      eps: this.names[s.season].map((n, j) => {
+        const f = s.row === 2 && s.col === j;
+        const watched = s.season < 3 || j < 2;
+        return {
+          id: 's-e' + j, name: n, desc: this.descs[j], hue: (175 + s.season * 40 + j * 17) % 360, v: (j + s.season) % 6,
+          label: 'EPISODE ' + (j + 1) + ' · ' + (38 + (j * 7) % 12) + ' MIN',
+          watched, inProgress: s.season === 3 && j === 2, lift: lift(f), descOpacity: f ? 1 : .0,
+          spec: 'background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.26) 46%, rgba(255,255,255,0) 62%); opacity: ' + (f ? 1 : 0),
+          hover: () => this.setState({ row: 2, col: j })
+        };
+      }),
+      cast: this.castDefs.map((p, j) => ({ ...p, lift: lift(s.row === 3 && s.col === j), hover: () => this.setState({ row: 3, col: j }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070c}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.glass{background:rgba(255,255,255,.09);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.ease{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s,opacity .22s,background .22s,color .22s}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(100% 80% at 50% 0%, #18213a 0%, #070a14 55%, #04060b 100%); font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div style="position: absolute; left: 0; right: 0; top: 70px; display: flex; justify-content: center">
+    <div style="display: flex; align-items: center; gap: 18px; min-width: 760px; justify-content: center">
+      <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M16 16l5 5" stroke="rgba(255,255,255,.6)" stroke-width="2" fill="none" stroke-linecap="round"></path></svg>
+      <span style="{{ qStyle }}">{{ qShown }}</span><span style="width: 3px; height: 54px; background: #fff; opacity: {{ caret }}"></span>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 180px; display: flex; justify-content: center; gap: 4px">
+    <sc-for list="{{ keys }}" as="k" hint-placeholder-count="26">
+      <button type="button" onMouseEnter="{{ k.hover }}" onClick="{{ k.type }}" class="ease" style="all: unset; cursor: pointer; width: 58px; height: 64px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 500; {{ k.look }}">{{ k.label }}</button>
+    </sc-for>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; top: 268px; display: flex; justify-content: center; align-items: center; gap: 14px">
+    <sc-for list="{{ tools }}" as="t" hint-placeholder-count="3">
+      <button type="button" onMouseEnter="{{ t.hover }}" onClick="{{ t.act }}" class="ease glass" style="all: unset; cursor: pointer; height: 54px; padding: 0 28px; border-radius: 28px; display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 600; {{ t.look }}">{{ t.label }}</button>
+    </sc-for>
+    <span style="display: inline-flex; align-items: center; gap: 10px; margin-left: 20px; font-size: 20px; color: rgba(255,255,255,.6)">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3" stroke="rgba(255,255,255,.6)" stroke-width="1.9" fill="none" stroke-linecap="round"></path></svg>Hold the mic button on the remote and say a name
+    </span>
+  </div>
+
+  <sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; left: 106px; top: 400px; font-size: 30px; font-weight: 700">Recently searched</div>
+    <div style="position: absolute; left: 106px; top: 456px; display: flex; gap: 14px">
+      <sc-for list="{{ recent }}" as="r" hint-placeholder-count="5">
+        <button type="button" onClick="{{ r.use }}" class="glass" style="all: unset; cursor: pointer; padding: 12px 24px; border-radius: 30px; font-size: 22px; font-weight: 600">{{ r.q }}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 0; top: {{ resultsTop }}; bottom: 0; width: 1920px; overflow: hidden">
+   <div class="ease" style="padding-top: 24px; transform: {{ resultsShift }}">
+    <sc-for list="{{ shelves }}" as="sh" hint-placeholder-count="2">
+      <div style="margin-bottom: 34px">
+        <div style="font-size: 28px; font-weight: 700; margin-left: 106px; margin-bottom: 20px">{{ sh.title }}</div>
+        <div style="display: flex; gap: 36px; padding-left: 106px">
+          <sc-for list="{{ sh.items }}" as="c" hint-placeholder-count="6">
+            <a id="{{ c.id }}" href="{{ c.href }}" onMouseEnter="{{ c.hover }}" aria-label="{{ c.title }}" style="display: flex; flex-direction: column; gap: 12px; flex: none; width: {{ c.w }}">
+              <div class="ease" style="position: relative; width: {{ c.w }}; height: {{ c.h }}; border-radius: {{ c.radius }}; overflow: hidden; {{ c.lift }}">
+                <sc-if value="{{ c.isArt }}" hint-placeholder-val="{{ true }}">
+                  <dc-import name="Poster" title="{{ c.title }}" kind="{{ c.kind }}" w="{{ c.pw }}" h="{{ c.ph }}" hue="{{ c.hue }}" v="{{ c.v }}" show-title="{{ true }}" hint-size="{{ c.hint }}"></dc-import>
+                </sc-if>
+                <sc-if value="{{ c.isChannel }}" hint-placeholder-val="{{ false }}">
+                  <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; background: {{ c.logo }}">{{ c.short }}</div>
+                </sc-if>
+              </div>
+              <div class="ease" style="font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: {{ c.textOpacity }}; text-align: {{ c.align }}">{{ c.title }}</div>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+    <sc-if value="{{ noHits }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-left: 106px; font-size: 26px; color: rgba(255,255,255,.7)">Nothing loaded matches yet. Looking on your provider too…</div>
+    </sc-if>
+   </div>
+  </div>
+  <a id="sr-back" href="Main.dc.html" style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0">Home</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { q: 'dhur', zone: 'keys', i: 7, digits: false, row: 0 };
+  letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+  nums = '1234567890'.split('');
+  movies = [
+    { title: 'Dhurandhar', hue: 12, v: 3 }, { title: 'Dhoom 3', hue: 30, v: 1 }, { title: 'Drishyam', hue: 160, v: 4 }, { title: 'Drishyam 2', hue: 165, v: 4 },
+    { title: 'Pushpa 2', hue: 25, v: 3 }, { title: 'Pathaan', hue: 200, v: 3 }, { title: 'Animal', hue: 0, v: 1 }, { title: 'Jawan', hue: 45, v: 3 },
+    { title: 'Kalki 2898 AD', hue: 205, v: 5 }, { title: 'Stree 2', hue: 285, v: 2 }, { title: 'Leo', hue: 200, v: 4 }, { title: 'Dangal', hue: 20, v: 0 },
+    { title: 'Motives', hue: 340, v: 2 }, { title: 'The Motive', hue: 210, v: 1 }, { title: 'Killer Motive', hue: 190, v: 3 }
+  ];
+  series = [{ title: 'Dharavi Bank', hue: 40, v: 1 }, { title: 'Panchayat', hue: 95, v: 0 }, { title: 'Bigg Boss', hue: 330, v: 1 }, { title: 'Mirzapur', hue: 15, v: 3 }];
+  chans = [
+    { title: 'DD National', short: 'DD', logo: 'linear-gradient(145deg,#3a7bd5,#1b3b8a)' }, { title: 'Dhamaal TV', short: 'DH', logo: 'linear-gradient(145deg,#ff7a45,#c4262e)' },
+    { title: 'Star Plus', short: 'S+', logo: 'linear-gradient(145deg,#ff7a45,#c4262e)' }, { title: 'Aaj Tak', short: 'AT', logo: 'linear-gradient(145deg,#e74c3c,#8a1a12)' }
+  ];
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+  keyList() { return this.state.digits ? this.nums : this.letters; }
+  typeKey(ch) { this.setState({ q: (this.state.q + ch).slice(0, 30) }); }
+  tool(i) {
+    const s = this.state;
+    if (i === 0) this.setState({ q: s.q && !s.q.endsWith(' ') ? s.q + ' ' : s.q });
+    else if (i === 1) this.setState({ q: s.q.slice(0, -1) });
+    else this.setState({ digits: !s.digits, i: 0 });
+  }
+  shelvesFor(q) {
+    if (!q.trim()) return [{ title: 'Popular right now', kind: 'poster', items: this.movies.slice(4, 11) }];
+    const m = (x) => x.title.toLowerCase().includes(q.trim());
+    const out = [];
+    const mv = this.movies.filter(m), sr = this.series.filter(m), ch = this.chans.filter(m);
+    if (mv.length) out.push({ title: 'Movies', kind: 'poster', items: mv.slice(0, 7) });
+    if (sr.length) out.push({ title: 'Series', kind: 'poster', items: sr });
+    if (ch.length) out.push({ title: 'Channels', kind: 'channel', items: ch });
+    return out;
+  }
+  onKey = (e) => {
+    const k = e.key, s = this.state;
+    if (/^[a-z0-9 ]$/i.test(k) && k.length === 1 && s.zone !== 'results') { e.preventDefault(); return this.setState({ q: (s.q + k.toLowerCase()).slice(0, 30) }); }
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Backspace'].includes(k)) return;
+    e.preventDefault();
+    if (k === 'Escape') return this.go('sr-back');
+    if (k === 'Backspace' && s.zone !== 'results') return this.setState({ q: s.q.slice(0, -1) });
+    const shelves = this.shelvesFor(s.q);
+    if (s.zone === 'keys') {
+      const n = this.keyList().length;
+      if (k === 'ArrowLeft') this.setState({ i: Math.max(0, s.i - 1) });
+      else if (k === 'ArrowRight') this.setState({ i: Math.min(n - 1, s.i + 1) });
+      else if (k === 'ArrowDown') this.setState({ zone: 'tools', i: 0 });
+      else if (k === 'Enter') this.typeKey(this.keyList()[s.i]);
+    } else if (s.zone === 'tools') {
+      if (k === 'ArrowLeft') this.setState({ i: Math.max(0, s.i - 1) });
+      else if (k === 'ArrowRight') this.setState({ i: Math.min(2, s.i + 1) });
+      else if (k === 'ArrowUp') this.setState({ zone: 'keys', i: 7 });
+      else if (k === 'ArrowDown' && shelves.length) this.setState({ zone: 'results', row: 0, i: 0 });
+      else if (k === 'Enter') this.tool(s.i);
+    } else {
+      const n = shelves[s.row].items.length;
+      if (k === 'ArrowLeft') this.setState({ i: Math.max(0, s.i - 1) });
+      else if (k === 'ArrowRight') this.setState({ i: Math.min(n - 1, s.i + 1) });
+      else if (k === 'ArrowUp') { if (s.row === 0) this.setState({ zone: 'tools', i: 0 }); else this.setState({ row: s.row - 1, i: 0 }); }
+      else if (k === 'ArrowDown' && s.row < shelves.length - 1) this.setState({ row: s.row + 1, i: 0 });
+      else if (k === 'Enter') this.go('sr-' + s.row + '-' + s.i);
+    }
+  };
+  renderVals() {
+    const s = this.state;
+    const keyLook = (f) => f ? 'background: #fff; color: #000; transform: scale(1.32); box-shadow: 0 14px 30px rgba(0,0,0,.5); z-index: 2' : 'background: transparent; color: rgba(255,255,255,.85); transform: scale(1)';
+    const shelves = this.shelvesFor(s.q);
+    const empty = !s.q.trim();
+    return {
+      onKey: this.onKey, empty, noHits: !empty && shelves.length === 0,
+      qShown: s.q || 'Search movies, series and channels',
+      qStyle: s.q ? 'font-size: 56px; font-weight: 600; letter-spacing: -.5px' : 'font-size: 40px; font-weight: 500; color: rgba(255,255,255,.4)',
+      caret: s.zone === 'results' ? 0 : 1,
+      resultsTop: empty ? '536px' : '350px',
+      resultsShift: s.zone === 'results' ? 'translateY(' + (-s.row * 400) + 'px)' : 'translateY(0)',
+      keys: this.keyList().map((ch, j) => ({ label: ch, look: keyLook(s.zone === 'keys' && s.i === j), hover: () => this.setState({ zone: 'keys', i: j }), type: () => this.typeKey(ch) })),
+      tools: ['Space', 'Delete', s.digits ? 'ABC' : '123'].map((label, j) => {
+        const f = s.zone === 'tools' && s.i === j;
+        return { label, look: f ? 'background: #fff; color: #000; transform: scale(1.08)' : 'color: #fff; transform: scale(1)', hover: () => this.setState({ zone: 'tools', i: j }), act: () => this.tool(j) };
+      }),
+      recent: ['drishyam', 'motive', 'pushpa 2', 'bigg boss', 'kgf chapter 2'].map((q) => ({ q, use: () => this.setState({ q }) })),
+      shelves: shelves.map((sh, r) => ({
+        title: sh.title,
+        items: sh.items.map((c, j) => {
+          const f = s.zone === 'results' && s.row === r && s.i === j;
+          const ch = sh.kind === 'channel';
+          const w = ch ? 160 : 200, h = ch ? 160 : 300;
+          return {
+            ...c, id: 'sr-' + r + '-' + j, href: ch ? 'Live.dc.html' : (sh.title === 'Series' ? 'Series.dc.html' : 'Detail.dc.html'),
+            isArt: !ch, isChannel: ch, kind: 'poster', w: w + 'px', h: h + 'px', pw: w, ph: h, hint: w + 'px,' + h + 'px',
+            radius: ch ? '50%' : '16px', align: ch ? 'center' : 'left', textOpacity: ch || f ? 1 : 0,
+            lift: f ? 'transform: scale(1.1); box-shadow: 0 28px 50px rgba(0,0,0,.6)' : 'transform: scale(1); box-shadow: 0 10px 22px rgba(0,0,0,.3)',
+            hover: () => this.setState({ zone: 'results', row: r, i: j })
+          };
+        })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

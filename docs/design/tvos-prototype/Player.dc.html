@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.glass{background:rgba(255,255,255,.12);backdrop-filter:blur(36px) saturate(180%);-webkit-backdrop-filter:blur(36px) saturate(180%);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.1),0 18px 40px rgba(0,0,0,.35)}
+.ease{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,opacity .25s,background .25s,color .25s,left .2s,width .2s}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div class="ease" style="position: absolute; inset: 0; transform: {{ frameZoom }}">
+    <dc-import name="Poster" title="Dhurandhar" kind="hero" w="{{ 1920 }}" h="{{ 1080 }}" hue="{{ 12 }}" v="{{ 3 }}" show-title="{{ false }}" hint-size="1920px,1080px"></dc-import>
+  </div>
+  <div class="ease" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 55%, rgba(0,0,0,.75) 100%); opacity: {{ uiOpacity }}"></div>
+
+  <sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}">
+    <div class="glass" style="position: absolute; left: 900px; top: 420px; width: 120px; height: 120px; border-radius: 60px; display: flex; align-items: center; justify-content: center">
+      <svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="#fff"></path></svg>
+    </div>
+  </sc-if>
+
+  <div class="ease" style="position: absolute; left: 0; right: 0; bottom: 0; height: 1080px; opacity: {{ uiOpacity }}">
+    <div style="position: absolute; left: 100px; bottom: 270px">
+      <div style="font-size: 44px; font-weight: 700; letter-spacing: -.5px">Dhurandhar</div>
+      <div style="font-size: 22px; color: rgba(255,255,255,.75); margin-top: 6px">{{ subline }}</div>
+    </div>
+
+    <div style="position: absolute; right: 100px; bottom: 270px; display: flex; gap: 16px">
+      <sc-for list="{{ icons }}" as="b" hint-placeholder-count="3">
+        <button type="button" onMouseEnter="{{ b.hover }}" onClick="{{ b.open }}" aria-label="{{ b.label }}" class="ease glass" style="all: unset; cursor: pointer; width: 72px; height: 72px; border-radius: 36px; display: flex; align-items: center; justify-content: center; {{ b.look }}">
+          <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ b.d }}" stroke="{{ b.fg }}" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+      <div class="glass" style="position: absolute; right: 100px; bottom: 364px; width: 520px; padding: 14px; border-radius: 30px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.6); padding: 10px 18px 6px">{{ menuTitle }}</div>
+        <sc-for list="{{ menuItems }}" as="m" hint-placeholder-count="4">
+          <button type="button" onMouseEnter="{{ m.hover }}" onClick="{{ m.pick }}" class="ease" style="all: unset; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 15px 18px; border-radius: 18px; {{ m.look }}">
+            <span style="width: 26px; display: flex">
+              <sc-if value="{{ m.on }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" stroke="{{ m.fg }}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+            </span>
+            <span style="flex: 1; font-size: 24px; font-weight: 600">{{ m.label }}</span>
+            <span style="font-size: 19px; opacity: .65">{{ m.note }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <div style="position: absolute; left: 100px; right: 100px; bottom: 170px; height: 40px">
+      <sc-if value="{{ scrubbing }}" hint-placeholder-val="{{ false }}">
+        <div class="ease" style="position: absolute; bottom: 74px; width: 320px; height: 180px; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 3px #fff, 0 20px 40px rgba(0,0,0,.5); left: {{ thumbLeft }}">
+          <dc-import name="Poster" title="Dhurandhar" kind="wide" w="{{ 320 }}" h="{{ 180 }}" hue="{{ thumbHue }}" v="{{ 1 }}" show-title="{{ false }}" hint-size="320px,180px"></dc-import>
+        </div>
+      </sc-if>
+      <div class="ease glass num" style="position: absolute; bottom: 30px; padding: 6px 14px; border-radius: 12px; font-size: 22px; font-weight: 700; transform: translateX(-50%); left: {{ headPct }}">{{ elapsed }}</div>
+      <div class="ease" style="position: absolute; left: 0; right: 0; bottom: 0; height: {{ trackH }}; border-radius: 8px; background: rgba(255,255,255,.22); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); overflow: hidden">
+        <div style="position: absolute; left: 0; top: 0; bottom: 0; width: 72%; background: rgba(255,255,255,.18)"></div>
+        <div class="ease" style="position: absolute; left: 0; top: 0; bottom: 0; background: #fff; width: {{ headPct }}"></div>
+      </div>
+    </div>
+    <div class="num" style="position: absolute; right: 100px; bottom: 126px; font-size: 22px; font-weight: 600; color: rgba(255,255,255,.8)">{{ remaining }}</div>
+
+    <div style="position: absolute; left: 100px; bottom: 60px; display: flex; gap: 16px">
+      <sc-for list="{{ pills }}" as="p" hint-placeholder-count="3">
+        <button type="button" onMouseEnter="{{ p.hover }}" onClick="{{ p.act }}" class="ease glass" style="all: unset; cursor: pointer; height: 60px; padding: 0 26px; border-radius: 30px; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; {{ p.look }}">{{ p.label }}</button>
+      </sc-for>
+    </div>
+    <div class="num" style="position: absolute; right: 100px; bottom: 76px; font-size: 21px; color: rgba(255,255,255,.7)">{{ endsAt }}</div>
+  </div>
+
+  <sc-if value="{{ infoOpen }}" hint-placeholder-val="{{ false }}">
+    <div class="glass" style="position: absolute; left: 100px; right: 100px; top: 80px; height: 330px; border-radius: 36px; display: flex; gap: 40px; padding: 36px; box-sizing: border-box">
+      <div style="width: 172px; height: 258px; border-radius: 16px; overflow: hidden; flex: none">
+        <dc-import name="Poster" title="Dhurandhar" kind="poster" w="{{ 172 }}" h="{{ 258 }}" hue="{{ 12 }}" v="{{ 3 }}" show-title="{{ true }}" hint-size="172px,258px"></dc-import>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 12px">
+        <div style="font-size: 36px; font-weight: 700">Dhurandhar</div>
+        <div style="font-size: 21px; color: rgba(255,255,255,.7)">2025 · Action thriller · 3 h 34 min · A</div>
+        <div style="font-size: 23px; line-height: 1.45; color: rgba(255,255,255,.88); max-width: 1100px">A covert operative goes deep inside a dangerous network across the border, where every ally could be the one who gives him away.</div>
+        <div style="display: flex; gap: 14px; margin-top: auto">
+          <span style="background: #fff; color: #000; padding: 14px 26px; border-radius: 20px; font-size: 22px; font-weight: 700">Start over</span>
+          <span style="background: rgba(255,255,255,.14); padding: 14px 26px; border-radius: 20px; font-size: 22px; font-weight: 700">More like this</span>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <a id="p-back" href="Detail.dc.html" style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0">Back</a>
+  <div style="position: absolute; left: 100px; top: 40px; padding: 8px 16px; border-radius: 12px; background: rgba(0,0,0,.35); font-size: 16px; color: rgba(255,255,255,.75); opacity: {{ hintOpacity }}">Prototype · ← → scrub · Enter play/pause · ↑ audio &amp; subtitles · ↓ info · Esc back</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { zone: 'bar', i: 0, pos: 4360, paused: false, scrub: false, menu: null, mi: 0, sub: 0, aud: 0, dyn: 0, info: false };
+  dur = 12850;
+  subs = [{ label: 'Off' }, { label: 'English', note: 'CC' }, { label: 'Hindi' }];
+  auds = [{ label: 'Hindi', note: 'Dolby Atmos' }, { label: 'Hindi', note: 'Stereo' }, { label: 'Tamil', note: 'Dolby 5.1' }, { label: 'Telugu', note: 'Stereo' }];
+  dyns = [{ label: 'Full dynamic range' }, { label: 'Reduce loud sounds' }];
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+  fmt(t) { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); }
+  list(m) { return m === 'sub' ? this.subs : m === 'aud' ? this.auds : this.dyns; }
+  sel(m) { return m === 'sub' ? 'sub' : m === 'aud' ? 'aud' : 'dyn'; }
+  openMenu(m) { this.setState({ menu: m, mi: this.state[this.sel(m)], zone: 'icons' }); }
+  onKey = (e) => {
+    const k = e.key, s = this.state;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Backspace', ' '].includes(k)) return;
+    e.preventDefault();
+    if (s.info) { if (k === 'Escape' || k === 'Backspace' || k === 'ArrowUp' || k === 'Enter') this.setState({ info: false }); return; }
+    if (s.menu) {
+      const n = this.list(s.menu).length;
+      if (k === 'ArrowUp') this.setState({ mi: Math.max(0, s.mi - 1) });
+      else if (k === 'ArrowDown') this.setState({ mi: Math.min(n - 1, s.mi + 1) });
+      else if (k === 'Enter') this.setState({ [this.sel(s.menu)]: s.mi, menu: null });
+      else if (k === 'Escape' || k === 'Backspace') this.setState({ menu: null });
+      return;
+    }
+    if (k === 'Escape' || k === 'Backspace') { if (s.scrub) return this.setState({ scrub: false }); return this.go('p-back'); }
+    if (s.zone === 'bar') {
+      if (k === 'ArrowLeft') this.setState({ pos: Math.max(0, s.pos - 10), scrub: true });
+      else if (k === 'ArrowRight') this.setState({ pos: Math.min(this.dur, s.pos + 10), scrub: true });
+      else if (k === 'Enter' || k === ' ') this.setState({ paused: s.scrub ? false : !s.paused, scrub: false });
+      else if (k === 'ArrowUp') this.setState({ zone: 'icons', i: 0, scrub: false });
+      else if (k === 'ArrowDown') this.setState({ zone: 'pills', i: 0, scrub: false });
+    } else if (s.zone === 'icons') {
+      if (k === 'ArrowLeft') this.setState({ i: Math.max(0, s.i - 1) });
+      else if (k === 'ArrowRight') this.setState({ i: Math.min(2, s.i + 1) });
+      else if (k === 'ArrowDown') this.setState({ zone: 'bar' });
+      else if (k === 'Enter') this.openMenu(['sub', 'aud', 'dyn'][s.i]);
+    } else {
+      if (k === 'ArrowLeft') this.setState({ i: Math.max(0, s.i - 1) });
+      else if (k === 'ArrowRight') this.setState({ i: Math.min(2, s.i + 1) });
+      else if (k === 'ArrowUp') this.setState({ zone: 'bar' });
+      else if (k === 'Enter') this.pill(s.i);
+    }
+  };
+  pill(i) {
+    if (i === 0) this.setState({ info: true });
+    else if (i === 1) this.setState({ pos: Math.min(this.dur, this.state.pos + 85) });
+    else this.setState({ pos: 0, paused: false });
+  }
+  renderVals() {
+    const s = this.state;
+    const pct = (s.pos / this.dur * 100).toFixed(2) + '%';
+    const remain = this.dur - s.pos;
+    const end = new Date(2026, 11, 2, 20, 42 + Math.round(remain / 60));
+    const hh = end.getHours() % 12 || 12, mm = String(end.getMinutes()).padStart(2, '0');
+    const sub = this.subs[s.sub], aud = this.auds[s.aud];
+    const look = (f) => f ? 'background: #fff; color: #000; transform: scale(1.1); box-shadow: 0 16px 34px rgba(0,0,0,.45)' : 'color: #fff; transform: scale(1)';
+    const iconDefs = [
+      { label: 'Subtitles', d: 'M4 5h16v11H9l-5 4z M8 10h8 M8 13h5', m: 'sub' },
+      { label: 'Audio', d: 'M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6 M19.5 6.5a8 8 0 0 1 0 11', m: 'aud' },
+      { label: 'Sound', d: 'M4 12h2 M8 8v8 M12 5v14 M16 9v6 M20 11v2', m: 'dyn' }
+    ];
+    const menuItems = s.menu ? this.list(s.menu).map((m, j) => {
+      const f = s.mi === j;
+      return { ...m, note: m.note || '', on: s[this.sel(s.menu)] === j, fg: f ? '#000' : '#fff',
+        look: f ? 'background: #fff; color: #000' : 'background: transparent; color: #fff',
+        hover: () => this.setState({ mi: j }), pick: () => this.setState({ [this.sel(s.menu)]: j, menu: null }) };
+    }) : [];
+    return {
+      onKey: this.onKey, paused: s.paused, scrubbing: s.scrub, menuOpen: !!s.menu, infoOpen: s.info,
+      menuTitle: s.menu === 'sub' ? 'Subtitles' : s.menu === 'aud' ? 'Audio' : 'Sound',
+      menuItems, uiOpacity: s.info ? .35 : 1, hintOpacity: s.info ? 0 : 1,
+      frameZoom: s.info ? 'scale(1.02)' : 'scale(1)',
+      subline: aud.label + ' · ' + aud.note + ' · 4K Dolby Vision' + (s.sub ? ' · Subtitles: ' + sub.label : ''),
+      headPct: pct, trackH: s.zone === 'bar' ? '14px' : '8px',
+      thumbLeft: 'calc(' + pct + ' - 160px)', thumbHue: (12 + Math.round(s.pos / 300)) % 360,
+      elapsed: this.fmt(s.pos), remaining: '-' + this.fmt(remain),
+      endsAt: 'Ends at ' + hh + ':' + mm + (end.getHours() >= 12 ? ' PM' : ' AM'),
+      icons: iconDefs.map((b, j) => {
+        const f = s.zone === 'icons' && s.i === j;
+        return { ...b, fg: f ? '#000' : '#fff', look: look(f), hover: () => this.setState({ zone: 'icons', i: j }), open: () => this.openMenu(b.m) };
+      }),
+      pills: ['Info', 'Skip intro', 'Start over'].map((label, j) => {
+        const f = s.zone === 'pills' && s.i === j;
+        return { label, look: look(f), hover: () => this.setState({ zone: 'pills', i: j }), act: () => this.pill(j) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Poster art</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Bebas+Neue&family=Playfair+Display:wght@800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{ root }}" role="img" aria-label="{{ title }} artwork">
+  <div style="{{ l1 }}"></div>
+  <div style="{{ l2 }}"></div>
+  <div style="{{ l3 }}"></div>
+  <div style="{{ l4 }}"></div>
+  <div style="{{ l5 }}"></div>
+  <div style="{{ l6 }}"></div>
+  <div style="position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%)"></div>
+  <sc-if value="{{ showTitle }}" hint-placeholder-val="{{ true }}">
+    <div style="{{ titleBox }}">
+      <div style="{{ titleStyle }}">{{ title }}</div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ hasBadge }}" hint-placeholder-val="{{ false }}">
+    <span style="position: absolute; right: 8%; top: 6%; background: rgba(255,255,255,.92); color: #000; font: 800 13px Inter, sans-serif; padding: 3px 7px; border-radius: 5px">{{ badge }}</span>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"title":{"editor":"text","default":"Dhurandhar"},"kind":{"editor":"enum","options":["poster","wide","hero"],"default":"poster"},"w":{"editor":"int","default":300},"h":{"editor":"int","default":450},"hue":{"editor":"range","min":0,"max":360,"step":1,"default":12},"v":{"editor":"int","min":0,"max":5,"default":3},"showTitle":{"editor":"boolean","default":true},"badge":{"editor":"text","default":""},"$preview":{"width":300,"height":450}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    const title = p.title ?? 'Dhurandhar';
+    const kind = p.kind ?? 'poster';
+    const w = p.w ?? 300, h = p.h ?? 450;
+    const hue = Number(p.hue ?? 12);
+    const v = Math.abs(Number(p.v ?? 3)) % 6;
+    const c = (dh, s, l, a) => 'hsla(' + ((hue + dh + 720) % 360) + ',' + s + '%,' + l + '%,' + (a ?? 1) + ')';
+    const L = 'position: absolute; inset: 0; ';
+    const off = 'display: none';
+    let l = [off, off, off, off, off, off];
+    if (v === 0) {
+      l = [
+        L + 'background: linear-gradient(180deg,' + c(0, 70, 66) + ' 0%,' + c(25, 65, 42) + ' 55%,' + c(40, 55, 20) + ' 100%)',
+        'position: absolute; left: 58%; top: 18%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle,' + c(45, 100, 88) + ',' + c(30, 95, 65, .0) + ' 70%)',
+        L + 'background:' + c(10, 45, 30) + '; clip-path: polygon(0 62%, 18% 44%, 30% 54%, 46% 34%, 58% 47%, 70% 30%, 84% 46%, 100% 36%, 100% 100%, 0 100%)',
+        L + 'background:' + c(5, 40, 18) + '; clip-path: polygon(0 74%, 16% 60%, 30% 70%, 44% 55%, 57% 66%, 70% 52%, 84% 64%, 100% 56%, 100% 100%, 0 100%)',
+        L + 'background:' + c(0, 35, 9) + '; clip-path: polygon(0 86%, 22% 78%, 40% 84%, 58% 75%, 76% 82%, 100% 76%, 100% 100%, 0 100%)',
+        off
+      ];
+    } else if (v === 1) {
+      l = [
+        L + 'background: linear-gradient(180deg,' + c(0, 55, 16) + ',' + c(10, 60, 6) + ')',
+        L + 'background: radial-gradient(80% 50% at 50% 100%,' + c(0, 95, 55, .65) + ', rgba(0,0,0,0) 70%)',
+        L + 'background: repeating-linear-gradient(90deg, rgba(5,6,12,.92) 0 9%, rgba(5,6,12,.75) 9% 10%); clip-path: polygon(0 100%, 0 58%, 8% 58%, 8% 44%, 16% 44%, 16% 62%, 24% 62%, 24% 36%, 33% 36%, 33% 54%, 42% 54%, 42% 28%, 50% 28%, 50% 50%, 60% 50%, 60% 40%, 70% 40%, 70% 60%, 79% 60%, 79% 46%, 90% 46%, 90% 56%, 100% 56%, 100% 100%)',
+        L + 'background-image: radial-gradient(' + c(45, 100, 75, .9) + ' 1px, rgba(0,0,0,0) 1.6px); background-size: 9px 12px; clip-path: polygon(0 100%, 0 60%, 8% 60%, 8% 46%, 16% 46%, 16% 64%, 24% 64%, 24% 38%, 33% 38%, 33% 56%, 42% 56%, 42% 30%, 50% 30%, 50% 52%, 60% 52%, 60% 42%, 70% 42%, 70% 62%, 79% 62%, 79% 48%, 90% 48%, 90% 58%, 100% 58%, 100% 100%); opacity: .55',
+        'position: absolute; left: 0; right: 0; top: 12%; height: 30%; background: radial-gradient(50% 50% at 50% 50%,' + c(200, 80, 70, .25) + ', rgba(0,0,0,0) 70%)',
+        off
+      ];
+    } else if (v === 2) {
+      l = [
+        L + 'background: linear-gradient(120deg,' + c(0, 70, 45) + ' 0%,' + c(0, 60, 22) + ' 50%,' + c(150, 55, 28) + ' 50%,' + c(150, 60, 12) + ' 100%)',
+        'position: absolute; left: 14%; top: 22%; width: 36%; aspect-ratio: .78; border-radius: 48% 48% 44% 44%; background:' + c(0, 40, 8, .92),
+        'position: absolute; left: 2%; top: 58%; width: 60%; height: 60%; border-radius: 50% 50% 0 0; background:' + c(0, 40, 6, .95),
+        'position: absolute; left: 52%; top: 30%; width: 32%; aspect-ratio: .78; border-radius: 48% 48% 44% 44%; background:' + c(150, 40, 6, .9),
+        'position: absolute; left: 42%; top: 64%; width: 58%; height: 60%; border-radius: 50% 50% 0 0; background:' + c(150, 40, 5, .95),
+        L + 'background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 40%)'
+      ];
+    } else if (v === 3) {
+      l = [
+        L + 'background: linear-gradient(180deg,' + c(0, 45, 10) + ',' + c(0, 60, 4) + ')',
+        L + 'background: radial-gradient(60% 45% at 50% 72%,' + c(30, 100, 62) + ',' + c(10, 95, 45, .7) + ' 35%, rgba(0,0,0,0) 72%)',
+        L + 'background: repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 2px, rgba(255,255,255,0) 2px 26px)',
+        'position: absolute; left: 36%; top: 30%; width: 28%; height: 70%; background: rgba(4,4,8,.95); clip-path: polygon(38% 0, 62% 0, 66% 14%, 58% 18%, 74% 30%, 96% 58%, 86% 62%, 68% 44%, 66% 100%, 52% 100%, 50% 64%, 46% 100%, 32% 100%, 34% 44%, 14% 62%, 4% 58%, 26% 30%, 42% 18%, 34% 14%)',
+        L + 'background: radial-gradient(30% 20% at 50% 85%, rgba(255,240,200,.35), rgba(0,0,0,0) 70%)',
+        off
+      ];
+    } else if (v === 4) {
+      l = [
+        L + 'background: linear-gradient(180deg,' + c(0, 60, 70) + ' 0%,' + c(10, 55, 50) + ' 46%,' + c(0, 65, 26) + ' 47%,' + c(5, 70, 10) + ' 100%)',
+        L + 'background: repeating-radial-gradient(120% 40% at 50% 120%, rgba(255,255,255,.10) 0 2px, rgba(255,255,255,0) 2px 18px); top: 47%',
+        'position: absolute; left: 30%; top: 30%; width: 40%; height: 18%; background: radial-gradient(50% 50%,' + c(40, 100, 90, .9) + ', rgba(255,255,255,0) 70%)',
+        'position: absolute; left: 0; right: 0; top: 46%; height: 2px; background: rgba(255,255,255,.5)',
+        off, off
+      ];
+    } else {
+      l = [
+        L + 'background: linear-gradient(180deg,' + c(0, 70, 12) + ' 0%,' + c(40, 80, 30) + ' 55%,' + c(60, 90, 50) + ' 60%,' + c(0, 70, 8) + ' 61%)',
+        'position: absolute; left: 30%; top: 22%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: repeating-linear-gradient(180deg,' + c(50, 100, 65) + ' 0 10%, rgba(0,0,0,0) 10% 13%); clip-path: inset(0 0 42% 0)',
+        'position: absolute; left: -50%; right: -50%; top: 60%; bottom: -30%; transform: perspective(300px) rotateX(60deg); transform-origin: top; background-image: linear-gradient(' + c(0, 100, 65, .7) + ' 1px, rgba(0,0,0,0) 1px), linear-gradient(90deg,' + c(0, 100, 65, .7) + ' 1px, rgba(0,0,0,0) 1px); background-size: 40px 40px',
+        L + 'background: radial-gradient(60% 20% at 50% 60%,' + c(20, 100, 70, .5) + ', rgba(0,0,0,0) 70%)',
+        off, off
+      ];
+    }
+    const wide = kind !== 'poster';
+    const fs = wide ? Math.round(h * 0.17) : Math.round(w * 0.16);
+    const fonts = ["'Bebas Neue', Inter, sans-serif", "'Playfair Display', serif", 'Inter, sans-serif'];
+    const f = fonts[(title.length + v) % 3];
+    const extra = f.indexOf('Bebas') >= 0 ? 'letter-spacing: 2px; font-weight: 400;' : f.indexOf('Playfair') >= 0 ? 'font-weight: 800;' : 'font-weight: 800; letter-spacing: -1px;';
+    return {
+      title, badge: p.badge ?? '', hasBadge: !!(p.badge ?? ''), showTitle: p.showTitle ?? true,
+      root: 'position: relative; width: ' + w + 'px; height: ' + h + 'px; overflow: hidden; background: #111; font-family: Inter, sans-serif; color: #fff',
+      l1: l[0], l2: l[1], l3: l[2], l4: l[3], l5: l[4], l6: l[5],
+      titleBox: wide
+        ? 'position: absolute; left: 6%; right: 30%; bottom: 12%'
+        : 'position: absolute; left: 8%; right: 8%; bottom: 7%; text-align: center',
+      titleStyle: 'font-family: ' + f + '; ' + extra + ' font-size: ' + fs + 'px; line-height: .95; text-shadow: 0 4px 18px rgba(0,0,0,.6); text-transform: ' + (f.indexOf('Bebas') >= 0 ? 'uppercase' : 'none')
+    };
+  }
+}
+</script>
+</body>
+</html>

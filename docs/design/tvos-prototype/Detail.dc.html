@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Movie page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070c}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.glass{background:rgba(255,255,255,.10);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 24px 60px rgba(0,0,0,.35)}
+.ease{transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,opacity .32s,background .32s,color .32s}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05070c; font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div class="ease" style="position: absolute; left: 0; top: 0; width: 1920px; height: 2400px; transform: {{ scroll }}">
+    <div style="position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden">
+      <dc-import name="Poster" title="Dhurandhar" kind="hero" w="{{ 1920 }}" h="{{ 1080 }}" hue="{{ 12 }}" v="{{ 3 }}" show-title="{{ false }}" hint-size="1920px,1080px"></dc-import>
+      <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,7,12,.92) 0%, rgba(5,7,12,.55) 38%, rgba(5,7,12,0) 68%)"></div>
+      <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,12,0) 55%, #05070c 100%)"></div>
+    </div>
+
+    <div style="position: absolute; left: 106px; top: 200px; width: 980px; display: flex; flex-direction: column; gap: 20px">
+      <div style="font-family: 'Bebas Neue', Inter, sans-serif; font-size: 170px; letter-spacing: 8px; line-height: .86">Dhurandhar</div>
+      <div style="display: flex; align-items: center; gap: 14px; font-size: 25px; color: rgba(255,255,255,.88)">
+        <span>2025</span><span>·</span><span>Action thriller</span><span>·</span><span>3 h 34 min</span><span>·</span>
+        <span style="border: 1.5px solid rgba(255,255,255,.7); border-radius: 6px; padding: 1px 8px; font-size: 19px; font-weight: 700">A</span>
+        <span>·</span><span style="display: inline-flex; align-items: center; gap: 6px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" fill="#ffd60a"></path></svg>8.4</span>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">4K</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">DOLBY VISION</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">DOLBY ATMOS</span>
+        <span class="glass" style="padding: 5px 12px; border-radius: 9px; font-size: 17px; font-weight: 800">CC</span>
+      </div>
+      <div style="font-size: 25px; line-height: 1.45; color: rgba(255,255,255,.85); width: 900px">A covert operative goes deep inside a dangerous network across the border, where every ally could be the one who gives him away.</div>
+      <div style="font-size: 21px; color: rgba(255,255,255,.62)">Director: Aditya Dhar · Starring Ranveer Singh, Akshaye Khanna, Sanjay Dutt, R. Madhavan</div>
+      <div style="display: flex; gap: 18px; margin-top: 18px">
+        <sc-for list="{{ btns }}" as="b" hint-placeholder-count="4">
+          <a id="{{ b.id }}" href="{{ b.href }}" onMouseEnter="{{ b.hover }}" onClick="{{ b.act }}" aria-label="{{ b.aria }}" class="ease" style="display: flex; align-items: center; gap: 12px; height: 76px; padding: {{ b.pad }}; border-radius: 24px; font-size: 26px; font-weight: 700; {{ b.look }}">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ b.d }}" stroke="{{ b.fg }}" fill="{{ b.fill }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <sc-if value="{{ b.hasText }}" hint-placeholder-val="{{ true }}"><span>{{ b.text }}</span></sc-if>
+          </a>
+        </sc-for>
+      </div>
+      <div style="font-size: 20px; color: rgba(255,255,255,.55)">{{ note }}</div>
+    </div>
+
+    <sc-if value="{{ langOpen }}" hint-placeholder-val="{{ false }}">
+      <div class="glass" style="position: absolute; left: 330px; top: 860px; width: 560px; padding: 14px; border-radius: 32px; display: flex; flex-direction: column; gap: 6px; z-index: 5">
+        <div style="font-size: 18px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.6); padding: 10px 18px 6px">Play in</div>
+        <sc-for list="{{ versions }}" as="v" hint-placeholder-count="5">
+          <button type="button" onMouseEnter="{{ v.hover }}" onClick="{{ v.pick }}" class="ease" style="all: unset; cursor: pointer; display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 20px; {{ v.look }}">
+            <span style="width: 26px; display: flex">
+              <sc-if value="{{ v.chosen }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" stroke="{{ v.fg }}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+            </span>
+            <span style="flex: 1; font-size: 25px; font-weight: 600">{{ v.lang }}</span>
+            <span style="font-size: 20px; opacity: .7">{{ v.kind }}</span>
+            <span style="font-size: 16px; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1.5px solid {{ v.fg }}; opacity: .85">{{ v.q }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <div style="position: absolute; left: 0; top: 1120px; width: 1920px">
+      <div style="font-size: 30px; font-weight: 700; margin-left: 106px; margin-bottom: 26px">Cast &amp; Crew</div>
+      <div style="display: flex; gap: 46px; padding-left: 106px">
+        <sc-for list="{{ cast }}" as="p" hint-placeholder-count="7">
+          <button type="button" onMouseEnter="{{ p.hover }}" aria-label="{{ p.name }}" style="all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 170px">
+            <span class="ease" style="width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; background: {{ p.bg }}; {{ p.lift }}">{{ p.initials }}</span>
+            <span style="font-size: 21px; font-weight: 600; text-align: center">{{ p.name }}</span>
+            <span style="font-size: 18px; color: rgba(255,255,255,.55); margin-top: -8px; text-align: center">{{ p.role }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="position: absolute; left: 0; top: 1500px; width: 1920px">
+      <div style="font-size: 30px; font-weight: 700; margin-left: 106px; margin-bottom: 26px">More Like This</div>
+      <div style="display: flex; gap: 40px; padding-left: 106px">
+        <sc-for list="{{ more }}" as="c" hint-placeholder-count="7">
+          <a id="{{ c.id }}" href="Detail.dc.html" onMouseEnter="{{ c.hover }}" aria-label="{{ c.title }}" style="display: flex; flex-direction: column; gap: 14px; width: 220px; flex: none">
+            <div class="ease" style="position: relative; width: 220px; height: 330px; border-radius: 18px; overflow: hidden; {{ c.lift }}">
+              <dc-import name="Poster" title="{{ c.title }}" kind="poster" w="{{ 220 }}" h="{{ 330 }}" hue="{{ c.hue }}" v="{{ c.v }}" show-title="{{ true }}" hint-size="220px,330px"></dc-import>
+              <div class="ease" style="position: absolute; inset: 0; {{ c.spec }}"></div>
+            </div>
+            <div class="ease" style="opacity: {{ c.textOpacity }}; font-size: 22px; font-weight: 600">{{ c.title }}</div>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="position: absolute; left: 106px; top: 1980px; width: 1708px">
+      <div style="font-size: 30px; font-weight: 700; margin-bottom: 26px">Information</div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 40px">
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Released</div><div style="font-size: 22px">2025</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Runtime</div><div style="font-size: 22px">3 h 34 min</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Rated</div><div style="font-size: 22px">A (adults)</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Versions on your provider</div><div style="font-size: 22px">Hindi, Tamil, Telugu, English</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Picture</div><div style="font-size: 22px">4K · Dolby Vision</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Sound</div><div style="font-size: 22px">Dolby Atmos · 5.1</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Subtitles</div><div style="font-size: 22px">English, Hindi</div></div>
+        <div><div style="font-size: 19px; font-weight: 700; color: rgba(255,255,255,.55); margin-bottom: 8px">Category</div><div style="font-size: 22px">Hindi Movies 4K</div></div>
+      </div>
+    </div>
+  </div>
+  <a id="d-back" href="Browse.dc.html" style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0">Back</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { row: 0, col: 0, langOpen: false, vi: 0, chosen: 0, added: false, memo: {} };
+  versionDefs = [
+    { lang: 'Hindi', kind: 'Original', q: '4K' },
+    { lang: 'Hindi', kind: 'Original', q: 'HD' },
+    { lang: 'Tamil', kind: 'Dubbed', q: '4K' },
+    { lang: 'Telugu', kind: 'Dubbed', q: 'HD' },
+    { lang: 'English', kind: 'Dubbed', q: 'HD' }
+  ];
+  castDefs = [
+    { name: 'Ranveer Singh', role: 'Hamza', initials: 'RS', bg: 'linear-gradient(145deg,#7a5c4a,#3b2a20)' },
+    { name: 'Akshaye Khanna', role: 'Rehman', initials: 'AK', bg: 'linear-gradient(145deg,#5c6b7a,#2a323b)' },
+    { name: 'Sanjay Dutt', role: 'SP Aslam', initials: 'SD', bg: 'linear-gradient(145deg,#6b5a4a,#33281f)' },
+    { name: 'R. Madhavan', role: 'Ajay Sanyal', initials: 'RM', bg: 'linear-gradient(145deg,#4a6b5c,#20332a)' },
+    { name: 'Arjun Rampal', role: 'Major Iqbal', initials: 'AR', bg: 'linear-gradient(145deg,#5a4a6b,#2a2033)' },
+    { name: 'Sara Arjun', role: 'Yalina', initials: 'SA', bg: 'linear-gradient(145deg,#7a4a5c,#3b202a)' },
+    { name: 'Aditya Dhar', role: 'Director', initials: 'AD', bg: 'linear-gradient(145deg,#4a5a7a,#20283b)' }
+  ];
+  moreDefs = [
+    { title: 'Uri', hue: 210, v: 3 }, { title: 'Pathaan', hue: 200, v: 3 }, { title: 'War 2', hue: 20, v: 1 },
+    { title: 'Tiger 3', hue: 35, v: 3 }, { title: 'Raazi', hue: 150, v: 2 }, { title: 'Baby', hue: 0, v: 1 }, { title: 'The Ghazi Attack', hue: 190, v: 4 }
+  ];
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+  onKey = (e) => {
+    const k = e.key, s = this.state;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Backspace'].includes(k)) return;
+    e.preventDefault();
+    if (s.langOpen) {
+      if (k === 'ArrowUp') this.setState({ vi: Math.max(0, s.vi - 1) });
+      else if (k === 'ArrowDown') this.setState({ vi: Math.min(this.versionDefs.length - 1, s.vi + 1) });
+      else if (k === 'Enter') this.setState({ chosen: s.vi, langOpen: false });
+      else if (k === 'Escape' || k === 'Backspace') this.setState({ langOpen: false });
+      return;
+    }
+    if (k === 'Escape' || k === 'Backspace') return this.go('d-back');
+    const counts = [4, this.castDefs.length, this.moreDefs.length];
+    const memo = { ...s.memo, [s.row]: s.col };
+    if (k === 'ArrowLeft') this.setState({ col: Math.max(0, s.col - 1) });
+    else if (k === 'ArrowRight') this.setState({ col: Math.min(counts[s.row] - 1, s.col + 1) });
+    else if (k === 'ArrowUp' && s.row > 0) this.setState({ row: s.row - 1, col: memo[s.row - 1] ?? 0, memo });
+    else if (k === 'ArrowDown' && s.row < 2) this.setState({ row: s.row + 1, col: memo[s.row + 1] ?? 0, memo });
+    else if (k === 'Enter') {
+      if (s.row === 0) {
+        if (s.col === 1) this.setState({ langOpen: true, vi: s.chosen });
+        else if (s.col === 3) this.setState({ added: !s.added });
+        else this.go('d-b' + s.col);
+      } else if (s.row === 2) this.go('d-m' + s.col);
+    }
+  };
+  renderVals() {
+    const s = this.state;
+    const v = this.versionDefs[s.chosen];
+    const fb = (j) => s.row === 0 && s.col === j && !s.langOpen;
+    const look = (f) => f ? 'background: #fff; color: #000; transform: scale(1.08); box-shadow: 0 20px 44px rgba(0,0,0,.5)' : 'background: rgba(255,255,255,.14); color: #fff; transform: scale(1); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px)';
+    const defs = [
+      { text: 'Play', href: 'Player.dc.html', d: 'M7 4v16l13-8z', solid: true, pad: '0 40px', aria: 'Play' },
+      { text: v.lang + ' · ' + v.q + '  ▾', href: '#', d: 'M4 5h9 M8.5 3v2 M6 5c1 4 4 7 7 8 M11 5c-1 4-4 7-7 8 M14 21l4-10 4 10 M15.5 17h5', pad: '0 30px', aria: 'Language' },
+      { text: 'Trailer', href: 'Player.dc.html', d: 'M4 6h16v12H4z M10 9.5v5l4.5-2.5z', pad: '0 30px', aria: 'Trailer' },
+      { text: '', href: '#', d: s.added ? 'M5 12l5 5 9-10' : 'M12 5v14 M5 12h14', pad: '0 25px', aria: s.added ? 'In My List' : 'Add to My List' }
+    ];
+    const lift = (f) => f ? 'transform: scale(1.1); box-shadow: 0 30px 56px rgba(0,0,0,.6)' : 'transform: scale(1); box-shadow: 0 10px 24px rgba(0,0,0,.3)';
+    return {
+      onKey: this.onKey, langOpen: s.langOpen,
+      scroll: s.row === 0 ? 'translateY(0)' : s.row === 1 ? 'translateY(-560px)' : 'translateY(-900px)',
+      note: s.chosen === 0 ? 'Plays in Hindi, best quality picked automatically' : 'Remembered for this movie: ' + v.lang + ' ' + v.kind.toLowerCase() + ', ' + v.q,
+      btns: defs.map((b, j) => {
+        const f = fb(j);
+        return {
+          ...b, id: 'd-b' + j, hasText: !!b.text, look: look(f), fg: f ? '#000' : '#fff', fill: b.solid ? (f ? '#000' : '#fff') : 'none',
+          hover: () => this.setState({ row: 0, col: j }),
+          act: (e) => { if (b.href === '#') { e.preventDefault(); if (j === 1) this.setState({ langOpen: !s.langOpen, vi: s.chosen }); else this.setState({ added: !s.added }); } }
+        };
+      }),
+      versions: this.versionDefs.map((x, j) => {
+        const f = s.vi === j;
+        return {
+          ...x, chosen: s.chosen === j, fg: f ? '#000' : '#fff',
+          look: f ? 'background: #fff; color: #000; transform: scale(1.02)' : 'background: transparent; color: #fff; transform: scale(1)',
+          hover: () => this.setState({ vi: j }),
+          pick: () => this.setState({ chosen: j, langOpen: false })
+        };
+      }),
+      cast: this.castDefs.map((p, j) => ({ ...p, lift: lift(s.row === 1 && s.col === j), hover: () => this.setState({ row: 1, col: j }) })),
+      more: this.moreDefs.map((c, j) => {
+        const f = s.row === 2 && s.col === j;
+        return {
+          ...c, id: 'd-m' + j, lift: lift(f), textOpacity: f ? 1 : 0,
+          spec: 'background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.26) 46%, rgba(255,255,255,0) 62%); opacity: ' + (f ? 1 : 0),
+          hover: () => this.setState({ row: 2, col: j })
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

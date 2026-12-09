@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IPVIO home screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Bebas+Neue&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05070c}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.tv:focus{outline:none}
+.glass{background:rgba(255,255,255,.09);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.35)}
+.ease{transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,opacity .32s,background .32s}
+</style>
+</helmet>
+<div class="tv" tabIndex="0" autoFocus="{{ true }}" onKeyDown="{{ onKey }}" style="position: relative; width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(120% 90% at 18% 0%, #1c2b4d 0%, #0a1020 46%, #04060b 100%); font-family: Inter, system-ui, sans-serif; color: #fff">
+  <div class="ease" style="position: absolute; left: 0; top: 0; width: 1920px; height: 1600px; transform: {{ scroll }}">
+
+    <div style="position: absolute; left: 0; top: 0; width: 1920px; height: 780px; overflow: hidden">
+      <sc-if value="{{ isCarousel }}" hint-placeholder-val="{{ true }}">
+        <a id="m-hero" href="{{ heroHref }}" onMouseEnter="{{ hoverHero }}" aria-label="Open {{ hero.title }}" style="position: absolute; inset: 0; display: block">
+          <div class="ease" style="position: absolute; inset: 0; transform: {{ heroZoom }}">
+            <dc-import name="Poster" title="{{ hero.title }}" kind="hero" w="{{ 1920 }}" h="{{ 780 }}" hue="{{ hero.hue }}" v="{{ hero.v }}" show-title="{{ false }}" hint-size="1920px,780px"></dc-import>
+          </div>
+          <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,5,10,.82) 0%, rgba(3,5,10,.35) 42%, rgba(3,5,10,0) 70%)"></div>
+          <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,5,10,0) 45%, rgba(3,5,10,.9) 100%)"></div>
+          <div style="position: absolute; left: 106px; top: 150px; width: 900px; display: flex; flex-direction: column; gap: 16px">
+            <div style="font-size: 22px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,.75)">{{ hero.label }}</div>
+            <div style="{{ hero.tfont }}">{{ hero.title }}</div>
+            <div style="font-size: 26px; font-weight: 500; color: rgba(255,255,255,.85)">{{ hero.meta }}</div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <sc-for list="{{ hero.tags }}" as="tag" hint-placeholder-count="3">
+                <span class="glass" style="padding: 6px 14px; border-radius: 10px; font-size: 18px; font-weight: 700; letter-spacing: .5px">{{ tag }}</span>
+              </sc-for>
+            </div>
+            <sc-if value="{{ shelfFocused }}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; align-items: center; gap: 14px; margin-top: 10px">
+                <span style="display: inline-flex; align-items: center; gap: 12px; background: #fff; color: #000; padding: 16px 30px; border-radius: 18px; font-size: 26px; font-weight: 700; box-shadow: 0 20px 40px rgba(0,0,0,.4)">
+                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="#000"></path></svg>Play
+                </span>
+                <span style="font-size: 20px; color: rgba(255,255,255,.7)">Press to play · swipe for more</span>
+              </div>
+            </sc-if>
+          </div>
+          <div style="position: absolute; right: 106px; top: 548px; display: flex; gap: 10px">
+            <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3">
+              <span class="ease" style="{{ d.style }}"></span>
+            </sc-for>
+          </div>
+        </a>
+      </sc-if>
+
+      <sc-if value="{{ isMovies }}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; inset: 0; opacity: .35; filter: blur(30px)">
+          <dc-import name="Poster" title="Avengers: Endgame" kind="hero" w="{{ 1920 }}" h="{{ 780 }}" hue="{{ 240 }}" v="{{ 3 }}" show-title="{{ false }}" hint-size="1920px,780px"></dc-import>
+        </div>
+        <div style="position: absolute; left: 106px; top: 150px; font-size: 30px; font-weight: 700">Continue watching</div>
+        <div style="position: absolute; left: 106px; top: 214px; display: flex; gap: 40px">
+          <sc-for list="{{ resume }}" as="r" hint-placeholder-count="4">
+            <a id="{{ r.id }}" href="Detail.dc.html" onMouseEnter="{{ r.hover }}" style="display: flex; flex-direction: column; gap: 14px; width: 400px">
+              <div class="ease" style="position: relative; width: 400px; height: 225px; border-radius: 18px; overflow: hidden; {{ r.lift }}">
+                <dc-import name="Poster" title="{{ r.title }}" kind="wide" w="{{ 400 }}" h="{{ 225 }}" hue="{{ r.hue }}" v="{{ r.v }}" show-title="{{ true }}" hint-size="400px,225px"></dc-import>
+                <div class="ease" style="position: absolute; inset: 0; {{ r.spec }}"></div>
+                <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3)"><div style="width: {{ r.p }}; height: 6px; border-radius: 3px; background: #fff"></div></div>
+              </div>
+              <div style="font-size: 22px; font-weight: 600">{{ r.title }}</div>
+              <div style="font-size: 18px; color: rgba(255,255,255,.65); margin-top: -8px">{{ r.sub }}</div>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isLive }}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; inset: 0; background: radial-gradient(70% 80% at 70% 10%, rgba(255,120,40,.28), rgba(0,0,0,0) 70%)"></div>
+        <div style="position: absolute; left: 106px; top: 150px; display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700">
+          <span style="width: 14px; height: 14px; border-radius: 7px; background: #ff3b30; box-shadow: 0 0 18px #ff3b30"></span>On now
+        </div>
+        <div style="position: absolute; left: 106px; top: 214px; display: flex; gap: 40px">
+          <sc-for list="{{ live }}" as="c" hint-placeholder-count="4">
+            <a id="{{ c.id }}" href="Live.dc.html" onMouseEnter="{{ c.hover }}" style="display: flex; flex-direction: column; gap: 12px; width: 400px">
+              <div class="ease" style="position: relative; width: 400px; height: 225px; border-radius: 18px; overflow: hidden; {{ c.lift }}">
+                <dc-import name="Poster" title="{{ c.now }}" kind="wide" w="{{ 400 }}" h="{{ 225 }}" hue="{{ c.hue }}" v="{{ c.v }}" show-title="{{ false }}" hint-size="400px,225px"></dc-import>
+                <span style="position: absolute; left: 16px; top: 16px; background: #ff3b30; padding: 4px 10px; border-radius: 8px; font-size: 16px; font-weight: 800; letter-spacing: 1px">LIVE</span>
+                <span class="glass" style="position: absolute; right: 16px; top: 16px; padding: 4px 12px; border-radius: 8px; font-size: 16px; font-weight: 700">{{ c.ch }}</span>
+                <div class="ease" style="position: absolute; inset: 0; {{ c.spec }}"></div>
+                <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3)"><div style="width: {{ c.p }}; height: 6px; border-radius: 3px; background: #fff"></div></div>
+              </div>
+              <div style="font-size: 22px; font-weight: 600">{{ c.now }}</div>
+              <div style="font-size: 18px; color: rgba(255,255,255,.65); margin-top: -6px">{{ c.time }}</div>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; left: 106px; top: 140px; font-size: 30px; font-weight: 700">Recently searched</div>
+        <div style="position: absolute; left: 106px; top: 196px; display: flex; gap: 14px">
+          <sc-for list="{{ chips }}" as="q" hint-placeholder-count="5">
+            <span class="glass" style="padding: 12px 24px; border-radius: 30px; font-size: 22px; font-weight: 600">{{ q }}</span>
+          </sc-for>
+        </div>
+        <div style="position: absolute; left: 106px; top: 284px; display: flex; gap: 36px">
+          <sc-for list="{{ trend }}" as="t" hint-placeholder-count="6">
+            <a id="{{ t.id }}" href="Detail.dc.html" onMouseEnter="{{ t.hover }}" class="ease" aria-label="{{ t.title }}" style="display: block; width: 180px; height: 270px; border-radius: 16px; overflow: hidden; position: relative; {{ t.lift }}">
+              <dc-import name="Poster" title="{{ t.title }}" kind="poster" w="{{ 180 }}" h="{{ 270 }}" hue="{{ t.hue }}" v="{{ t.v }}" show-title="{{ true }}" hint-size="180px,270px"></dc-import>
+              <div class="ease" style="position: absolute; inset: 0; {{ t.spec }}"></div>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 220px; background: linear-gradient(180deg, rgba(4,6,11,0), rgba(4,6,11,.55))"></div>
+    </div>
+
+    <div class="glass" style="position: absolute; left: 64px; top: 600px; width: 1792px; height: 296px; border-radius: 44px"></div>
+
+    <sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+      <div style="{{ row.pos }}">
+        <sc-for list="{{ row.tiles }}" as="t" hint-placeholder-count="5">
+          <div style="position: relative; width: 300px; height: 240px">
+            <a id="{{ t.id }}" href="{{ t.href }}" onMouseEnter="{{ t.hover }}" onMouseMove="{{ t.tilt }}" onMouseLeave="{{ untilt }}" aria-label="{{ t.label }}" class="ease" style="position: absolute; left: 0; top: 0; width: 300px; height: 180px; border-radius: 26px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: {{ t.bg }}; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28), inset 0 2px 0 rgba(255,255,255,.35); {{ t.lift }}">
+              <div style="position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 42%)"></div>
+              <sc-if value="{{ t.hasIcon }}" hint-placeholder-val="{{ true }}">
+                <svg width="76" height="76" viewBox="0 0 24 24" aria-hidden="true" style="position: relative; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35))"><path d="{{ t.d }}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </sc-if>
+              <sc-if value="{{ t.hasText }}" hint-placeholder-val="{{ false }}">
+                <span style="position: relative; font-size: 54px; font-weight: 800; letter-spacing: -1px; text-shadow: 0 6px 14px rgba(0,0,0,.35)">{{ t.text }}</span>
+              </sc-if>
+              <div class="ease" style="position: absolute; inset: 0; {{ t.spec }}"></div>
+            </a>
+            <sc-if value="{{ t.focused }}" hint-placeholder-val="{{ false }}">
+              <div style="position: absolute; left: -40px; right: -40px; top: 204px; text-align: center; font-size: 26px; font-weight: 600; text-shadow: 0 2px 10px rgba(0,0,0,.6)">{{ t.label }}</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+
+  <a id="m-cc" href="Control.dc.html" style="position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0">Control Center</a>
+  <div class="glass" style="position: absolute; right: 40px; bottom: 32px; padding: 10px 18px; border-radius: 14px; font-size: 17px; color: rgba(255,255,255,.75)">Prototype · arrow keys move · Enter selects · C opens Control Center</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  state = { zone: 'apps', app: 0, dock: 0, shelf: 0, tilt: [0, 0] };
+
+  apps = [
+    { label: 'For You', bg: 'linear-gradient(145deg,#ff4f6d,#c2164c)', d: 'M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 1 0 0-19Z M10 8.5v7l6-3.5z', href: 'Browse.dc.html' },
+    { label: 'Movies', bg: 'linear-gradient(145deg,#5b6cff,#2a2fa8)', d: 'M4 4h16v16H4z M8 4v16 M16 4v16 M4 9h4 M4 15h4 M16 9h4 M16 15h4', href: 'Browse.dc.html' },
+    { label: 'Series', bg: 'linear-gradient(145deg,#1fc8b0,#0b7b78)', d: 'M3 6h18v12H3z M8 21h8 M9 2l3 3 3-3', href: 'Series.dc.html' },
+    { label: 'Live TV', bg: 'linear-gradient(145deg,#ff9f2e,#d4520c)', d: 'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.8 7.8a6 6 0 0 0 0 8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M5 5a10 10 0 0 0 0 14 M19 5a10 10 0 0 1 0 14', href: 'Live.dc.html' },
+    { label: 'Search', bg: 'linear-gradient(145deg,#4a5162,#23262f)', d: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M16 16l5 5', href: 'Search.dc.html' },
+    { label: 'My List', bg: 'linear-gradient(145deg,#3aa0ff,#1456c4)', d: 'M6 3h12v18l-6-4-6 4z', href: 'Browse.dc.html' },
+    { label: 'Hindi', bg: 'linear-gradient(145deg,#ffb23e,#e0631b)', text: 'हिंदी', href: 'Browse.dc.html' },
+    { label: 'South Dubbed', bg: 'linear-gradient(145deg,#c06bff,#6a1fc4)', text: 'South', href: 'Browse.dc.html' },
+    { label: 'Kids', bg: 'linear-gradient(145deg,#ffd84a,#f08c1a)', d: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z', href: 'Browse.dc.html' },
+    { label: '4K HDR', bg: 'linear-gradient(145deg,#2b2f3a,#090a0e)', text: '4K', href: 'Browse.dc.html' },
+    { label: 'Sports', bg: 'linear-gradient(145deg,#34d27a,#0e8a45)', d: 'M8 4h8v5a4 4 0 0 1-8 0z M8 6H5a3 3 0 0 0 3 4 M16 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8', href: 'Live.dc.html' },
+    { label: 'News', bg: 'linear-gradient(145deg,#ff5a52,#b3141d)', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18', href: 'Live.dc.html' },
+    { label: 'Music', bg: 'linear-gradient(145deg,#ff6bc1,#c4177c)', d: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z', href: 'Live.dc.html' },
+    { label: 'Recently Added', bg: 'linear-gradient(145deg,#8a7dff,#4b37c9)', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z M12 7v5l3 2', href: 'Browse.dc.html' },
+    { label: 'Settings', bg: 'linear-gradient(145deg,#9aa0ab,#4b505b)', d: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1', href: 'Settings.dc.html' }
+  ];
+
+  heroes = {
+    0: [
+      { title: 'Dhurandhar', label: 'Top pick for you', meta: '2025 · Action thriller · 3 h 34 min', tags: ['4K', 'Dolby Vision', 'Dolby Atmos', 'Hindi'], hue: 12, v: 3, tfont: "font-family: 'Bebas Neue', Inter, sans-serif; font-size: 150px; letter-spacing: 6px; line-height: .9" },
+      { title: 'Kalki 2898 AD', label: 'Because you watched Dhurandhar', meta: '2024 · Sci-fi epic · 3 h 1 min', tags: ['4K', 'HDR10', 'Hindi', 'Telugu'], hue: 205, v: 5, tfont: "font-family: Inter, sans-serif; font-weight: 800; font-size: 104px; letter-spacing: -3px; line-height: .95" },
+      { title: 'Stree 2', label: 'Trending in Hindi', meta: '2024 · Horror comedy · 2 h 27 min', tags: ['4K', 'Dolby Atmos', 'Hindi'], hue: 285, v: 2, tfont: "font-family: 'Playfair Display', serif; font-weight: 800; font-size: 124px; line-height: .95" }
+    ],
+    2: [
+      { title: 'Panchayat', label: 'New season · Season 4', meta: 'Comedy drama · 4 seasons', tags: ['HD', 'Hindi'], hue: 95, v: 0, tfont: "font-family: 'Playfair Display', serif; font-weight: 800; font-size: 120px; line-height: .95" },
+      { title: 'Bigg Boss', label: 'New episode tonight', meta: 'Reality · Season 19', tags: ['HD', 'Hindi'], hue: 330, v: 1, tfont: "font-family: 'Bebas Neue', Inter, sans-serif; font-size: 150px; letter-spacing: 6px; line-height: .9" },
+      { title: 'The Family Man', label: 'Continue · S2 E5', meta: 'Spy thriller · 2 seasons', tags: ['4K', 'Hindi'], hue: 220, v: 3, tfont: "font-family: Inter, sans-serif; font-weight: 800; font-size: 100px; letter-spacing: -3px; line-height: .95" }
+    ]
+  };
+
+  resumeData = [
+    { title: 'Avengers: Endgame', sub: '1 h 12 min left', p: '42%', hue: 240, v: 3 },
+    { title: 'Spider-Man: Brand New Day', sub: '38 min left', p: '70%', hue: 350, v: 1 },
+    { title: 'Drishyam 2', sub: '1 h 51 min left', p: '12%', hue: 160, v: 4 },
+    { title: 'Interstellar', sub: '2 h 2 min left', p: '28%', hue: 30, v: 5 }
+  ];
+  liveData = [
+    { ch: 'Star Plus', now: 'Anupamaa', time: '8:00 – 8:30 PM', p: '55%', hue: 280, v: 1 },
+    { ch: 'Star Sports 1', now: 'IND vs AUS · 2nd ODI', time: 'Live · 34.2 overs', p: '62%', hue: 130, v: 3 },
+    { ch: 'Aaj Tak', now: 'Dangal', time: '8:00 – 9:00 PM', p: '35%', hue: 0, v: 1 },
+    { ch: 'Sony TV', now: 'Kaun Banega Crorepati', time: '9:00 – 10:00 PM', p: '5%', hue: 220, v: 2 }
+  ];
+  trendData = [
+    { title: 'Pushpa 2', hue: 25, v: 3 }, { title: 'Animal', hue: 0, v: 1 }, { title: 'Jawan', hue: 45, v: 3 },
+    { title: 'Leo', hue: 200, v: 4 }, { title: 'Devara', hue: 190, v: 4 }, { title: 'Kanguva', hue: 15, v: 0 }
+  ];
+
+  go(id) { const a = document.getElementById(id); if (a) a.click(); }
+
+  shelfCount() {
+    const d = this.state.dock;
+    if (d === 0 || d === 2) return 3;
+    if (d === 4) return 6;
+    return 4;
+  }
+
+  onKey = (e) => {
+    const k = e.key, s = this.state;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'c', 'C'].includes(k)) return;
+    e.preventDefault();
+    if (k === 'c' || k === 'C') return this.go('m-cc');
+    if (s.zone === 'shelf') {
+      const n = this.shelfCount();
+      if (k === 'ArrowLeft') this.setState({ shelf: Math.max(0, s.shelf - 1) });
+      else if (k === 'ArrowRight') this.setState({ shelf: Math.min(n - 1, s.shelf + 1) });
+      else if (k === 'ArrowDown') this.setState({ zone: 'apps' });
+      else if (k === 'Enter') this.go(s.dock === 0 || s.dock === 2 ? 'm-hero' : 'm-s' + s.shelf);
+      return;
+    }
+    const i = s.app, col = i % 5, row = Math.floor(i / 5);
+    const to = (n) => this.setState({ app: n, dock: n < 5 ? n : s.dock, shelf: n < 5 && n !== s.dock ? 0 : s.shelf, tilt: [0, 0] });
+    if (k === 'ArrowLeft' && col > 0) to(i - 1);
+    else if (k === 'ArrowRight' && col < 4) to(i + 1);
+    else if (k === 'ArrowUp') { if (row === 0) this.setState({ zone: 'shelf' }); else to(i - 5); }
+    else if (k === 'ArrowDown' && row < 2) to(i + 5);
+    else if (k === 'Enter') this.go('m-t' + i);
+  };
+
+  untilt = () => this.setState({ tilt: [0, 0] });
+
+  lift(focused, w) {
+    return focused
+      ? 'transform: translateY(-12px) scale(1.08); box-shadow: 0 34px 60px rgba(0,0,0,.6); z-index: 2;'
+      : 'transform: none; box-shadow: 0 10px 26px rgba(0,0,0,.35);';
+  }
+  spec(focused) {
+    return 'background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.28) 46%, rgba(255,255,255,0) 62%); opacity: ' + (focused ? 1 : 0) + ';';
+  }
+
+  renderVals() {
+    const s = this.state;
+    const [tx, ty] = s.tilt;
+    const row = Math.floor(s.app / 5);
+    const scroll = s.zone === 'shelf' || row === 0 ? 'translateY(0)' : row === 1 ? 'translateY(-600px)' : 'translateY(-860px)';
+    const shelfOn = s.zone === 'shelf';
+    const rowsTop = [636, 940, 1200];
+    const rows = [0, 1, 2].map((r) => ({
+      pos: 'position: absolute; left: 106px; top: ' + rowsTop[r] + 'px; display: flex; gap: 52px',
+      tiles: this.apps.slice(r * 5, r * 5 + 5).map((a, j) => {
+        const i = r * 5 + j;
+        const f = !shelfOn && s.app === i;
+        return {
+          ...a, id: 'm-t' + i, focused: f, hasIcon: !!a.d, hasText: !!a.text,
+          lift: f
+            ? 'transform: perspective(900px) translateY(-14px) scale(1.12) rotateX(' + (-ty * 10).toFixed(1) + 'deg) rotateY(' + (tx * 12).toFixed(1) + 'deg); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.4), 0 36px 60px rgba(0,0,0,.6); z-index: 3;'
+            : 'transform: none;',
+          spec: 'background: radial-gradient(70% 60% at ' + (50 + tx * 70).toFixed(0) + '% ' + (18 + ty * 50).toFixed(0) + '%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); opacity: ' + (f ? 1 : 0) + ';',
+          hover: () => this.setState({ zone: 'apps', app: i, dock: i < 5 ? i : s.dock }),
+          tilt: (e) => {
+            const b = e.currentTarget.getBoundingClientRect();
+            this.setState({ tilt: [(e.clientX - b.left) / b.width - .5, (e.clientY - b.top) / b.height - .5] });
+          }
+        };
+      })
+    }));
+    const d = s.dock;
+    const list = this.heroes[d] || this.heroes[0];
+    const hi = shelfOn ? Math.min(s.shelf, list.length - 1) : 0;
+    const card = (x, j, prefix) => {
+      const f = shelfOn && s.shelf === j;
+      return { ...x, id: 'm-s' + j, lift: this.lift(f), spec: this.spec(f), hover: () => this.setState({ zone: 'shelf', shelf: j }) };
+    };
+    return {
+      scroll, rows, untilt: this.untilt, onKey: this.onKey,
+      isCarousel: d === 0 || d === 2, isMovies: d === 1, isLive: d === 3, isSearch: d === 4,
+      hero: list[hi], heroHref: d === 2 ? 'Series.dc.html' : 'Detail.dc.html', shelfFocused: shelfOn,
+      heroZoom: shelfOn ? 'scale(1.03)' : 'scale(1)',
+      hoverHero: () => this.setState({ zone: 'shelf' }),
+      dots: list.map((x, j) => ({ style: j === hi ? 'width: 34px; height: 10px; border-radius: 5px; background: #fff' : 'width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.4)' })),
+      resume: this.resumeData.map(card), live: this.liveData.map(card), trend: this.trendData.map(card),
+      chips: ['drishyam', 'motive', 'pushpa 2', 'bigg boss', 'kgf chapter 2']
+    };
+  }
+}
+</script>
+</body>
+</html>
