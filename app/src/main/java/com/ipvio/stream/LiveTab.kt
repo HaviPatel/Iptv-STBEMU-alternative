@@ -252,15 +252,19 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
         }
     }
     var askDelete by remember { mutableStateOf(false) }
-    val catState = remember { LazyListState() }
+    // Apple look: the chip row opens scrolled to the remembered category (a chip far right would not be composed or focusable)
+    val catState = remember { LazyListState(if (apple) maxOf(names.indexOf(sel) - 2, 0) else 0) }
     // Focus is in the channel list (set by enterChannels, cleared when the focus goes back to the categories)
     var inChannels by remember { mutableStateOf(false) }
+    // Apple look: shared state of the guide grid (selected show, time window, now), read by the rows and the info panel
+    val guide = remember { ApGuide() }
     // Like Movies/Series ("Mit Hoch/Runter verschieben"): the category floats, Up/Down move it, OK or Back puts it down
     var floatingCat by remember { mutableStateOf<String?>(null) }
     // Issue 15: Right (like OK) on a category enters the channel list. The first row is not composed when the list is still
     // scrolled from another category; then scroll to the top first and focus it once it is laid out.
     fun enterChannels() {
         inChannels = true
+        guide.at = 0L   // Apple look: the grid starts at the shows on now
         if (sel != hot) {
             // Right/OK before the channel column caught up with the focused category: show it now, then focus its first row
             sel = hot
@@ -331,300 +335,359 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
         // T-069d: the info follows after 200 ms of rest (before 300 ms)
         snapshotFlow { focusTarget }.collectLatest { t -> if (focusedState.value != null) kotlinx.coroutines.delay(200); focusedState.value = t }
     }
-    Box(Modifier.fillMaxSize()) {
-        if (apple) Box(Modifier.fillMaxSize().background(ApBg)) else FocusedBackdrop(focusedState, Modifier.fillMaxSize())
-        Row(Modifier.fillMaxSize().padding(top = if (apple) ax(26) else 20.dp)) {
-            // Up on the first category goes to the last one and Down on the last goes to the first (like the channel list, #107).
-            // Same pattern as the channel list: one key handler on the list, the focused row index is tracked.
-            val firstCat = remember { FocusRequester() }
-            val lastCat = remember { FocusRequester() }
-            var catFocusIdx by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-            fun wrapCat(target: Int) {
-                plScope.launch {
-                    catState.scrollToItem(target)
-                    val req = if (target == 0) firstCat else lastCat
-                    // The target row is composed after the scroll; retry briefly until its focus requester is attached
-                    repeat(20) {
-                        if (runCatching { req.requestFocus() }.isSuccess) return@launch
-                        kotlinx.coroutines.delay(30)
-                    }
+    // Apple look: what OK does in the guide grid
+    guide.remindOk = addList == null && sel != "REC"
+    guide.rec = sel == "REC"
+    if (apple) LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); guide.now = System.currentTimeMillis() / 1000 } }
+    // Another category starts again at the shows on now
+    LaunchedEffect(sel) { guide.at = 0L }
+    // Up on the first category goes to the last one and Down on the last goes to the first (like the channel list, #107).
+    // Same pattern as the channel list: one key handler on the list, the focused row index is tracked.
+    // Apple look: the categories are a row of chips, so Left/Right take the place of Up/Down.
+    val firstCat = remember { FocusRequester() }
+    val lastCat = remember { FocusRequester() }
+    var catFocusIdx by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    fun wrapCat(target: Int) {
+        plScope.launch {
+            catState.scrollToItem(target)
+            val req = if (target == 0) firstCat else lastCat
+            // The target row is composed after the scroll; retry briefly until its focus requester is attached
+            repeat(20) {
+                if (runCatching { req.requestFocus() }.isSuccess) return@launch
+                kotlinx.coroutines.delay(30)
+            }
+        }
+    }
+    val catPrev = if (apple) Key.DirectionLeft else Key.DirectionUp
+    val catNext = if (apple) Key.DirectionRight else Key.DirectionDown
+    val catWrap = Modifier.onPreviewKeyEvent { e ->
+        // Edge wrap only when no category is being moved (a moved category uses the arrow keys itself)
+        if (e.type == KeyEventType.KeyDown && (e.key == catNext || e.key == catPrev) && e.nativeKeyEvent.repeatCount == 0 && floatingCat == null &&
+            GuideWrapLogic.wrapTarget(catFocusIdx, names.size, e.key == catNext)?.let { wrapCat(it) } != null) true
+        else false
+    }
+    // One category: a row in the classic look, a chip in the Apple look; same menus, keys and focus targets in both
+    val catItem: @Composable (Int, String) -> Unit = catItem@{ i, n ->
+        val ml = ChannelLists.byKey(n)
+        if (n.startsWith("DIV")) { ApLiveDivider(); return@catItem }
+        if (n == "GUIDE") {
+            // TV guide as in the design: starts the last watched (otherwise first) channel of the selection and opens the guide
+            CatRow("TV-Guide", -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Grid) {
+                val src = list.ifEmpty { live }
+                val ch = History.ids.firstNotNullOfOrNull { id -> src.firstOrNull { it.id == id && !ParentalLogic.isAdult(it.group, it.title) } } ?: src.firstOrNull()
+                if (ch != null) { ZapContext.list = src; ZapContext.key = sel; AppNav.openGuide = true; onOpen(ch) }
+            }
+            return@catItem
+        }
+        if (n == "MULTI") {
+            CatRow(Lang.tr("Mehrfachansicht"), -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Layers, raw = true) { showMulti = true }
+            return@catItem
+        }
+        if (n == "SEARCH") {
+            CatRow(
+                Lang.tr("Sender suchen") + if (query.isNotBlank()) ": $query" else "", -1, hot == "SEARCH",
+                if (hot == "SEARCH") Modifier.focusRequester(ContentFocus.req) else Modifier,
+                onFocus = { hot = "SEARCH"; sel = "SEARCH"; catFocusIdx = i },
+                onRight = { runCatching { kbFirst.requestFocus() } },
+                onFav = {}, icon = AIcon.Edit, raw = true
+            ) { hot = "SEARCH"; sel = "SEARCH"; runCatching { kbFirst.requestFocus() } }   // touch: no focus change on tap
+            return@catItem
+        }
+        if (n == "PL") {
+            // Choose playlists (T-051): tick several shown playlists, "All", or activate one that is not shown yet
+            var plChanged by remember { mutableStateOf(false) }
+            val lbl = Lang.tr("Playlist") + ": " + sectionPlaylistValue(ctx, SectionSourceLogic.SECTION_LIVE, AreaSource.selectedKeys(ctx, SectionSourceLogic.SECTION_LIVE))
+            Box {
+                CatRow(lbl, -1, false, Modifier.focusRequester(plFocus), onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Download, raw = true) { plChanged = false; plOpen = true }
+                if (plOpen) SectionPlaylistPopup(SectionSourceLogic.SECTION_LIVE, onChanged = { plChanged = true }) {
+                    plOpen = false; plBack = true
+                    // The chosen category may not exist in the new selection: then "All channels"
+                    if (plChanged) sel = "ALL"
                 }
             }
+            return@catItem
+        }
+        if (n == "SRC") {
+            val lbl = Lang.tr("Quelle") + ": " + (if (srcK.isEmpty()) Lang.tr("Alle") else srcK.sorted().mapNotNull { srcNames.getOrNull(it) }.joinToString(", ").ifEmpty { Lang.tr("Keine Playlist") })
+            CatRow(lbl, -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Sliders, raw = true) {
+                // One press: All -> first shown playlist -> next -> ... -> All (same order as before)
+                val cur = if (srcK.size == 1) srcK.first() else -1
+                val next = cur + 1
+                AreaSource.selectSource(ctx, SectionSourceLogic.SECTION_LIVE, if (next >= srcNames.size) -1 else next)
+                // The chosen category may not exist in the other source: then "All channels"
+                if (sel != FAV_CAT && sel != "ALL" && ChannelLists.byKey(sel) == null) sel = "ALL"
+            }
+            return@catItem
+        }
+        if (n == "HIDDEN") {
+            var hidMenu by remember { mutableStateOf(false) }
+            val hid = HiddenCats.list.filter { it in groups || it in genres }
+            Box {
+                CatRow(Lang.tr("Ausgeblendete") + " (" + hid.size + ")", -1, false, if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier, onFocus = { catFocusIdx = i }, onRight = {}, onFav = {}, icon = AIcon.Sliders, raw = true) { hidMenu = true }
+                if (hidMenu) OptionPopup(listOf("Alle wieder einblenden") + hid.map { LiveGenre.byKey(it)?.label ?: it }, -1, { hidMenu = false }) { i ->
+                    hidMenu = false
+                    if (i == 0) HiddenCats.showAll(ctx) else HiddenCats.show(ctx, hid[i - 1])
+                }
+            }
+            return@catItem
+        }
+        if (n == "NEW") {
+            CatRow("Neue Senderliste", -1, false, if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Plus) { newList(null) }
+            return@catItem
+        }
+        val label = when {
+            n == FAV_CAT -> "Favoriten"
+            n == "HOME" -> "Start"
+            n == "ALL" -> "Alle Sender"
+            n == "REC" -> "Aufnahmen"
+            LiveGenre.isGenreKey(n) -> LiveGenre.byKey(n)?.label ?: n
+            ml != null -> ml.name
+            else -> n
+        }
+        val icon = when {
+            n == FAV_CAT || n in CatFavs.list -> AIcon.Star
+            n == "REC" -> AIcon.Download
+            n == "HOME" -> AIcon.Live
+            LiveGenre.isGenreKey(n) -> AIcon.Live
+            ml != null -> AIcon.Lists
+            else -> null
+        }
+        val count = when {
+            n == FAV_CAT -> favs.size
+            n == "ALL" -> live.size
+            n == "HOME" -> 0
+            n == "REC" -> recs.size
+            LiveGenre.isGenreKey(n) -> genres[n]?.size ?: 0
+            ml != null -> ChannelListLogic.resolve(ml, byIdLazy.value).size
+            else -> groups[n]?.size ?: 0
+        }
+        var listMenu by remember { mutableStateOf(false) }
+        var catMenu by remember { mutableStateOf(false) }
+        var genMenu by remember { mutableStateOf(false) }
+        val plainCat = ml == null && n != FAV_CAT && n != "ALL" && n != "REC" && n != "HOME" && !LiveGenre.isGenreKey(n) && groups.containsKey(n)
+        // Movable: provider categories and genre rows (T-077)
+        val moveCat = plainCat || LiveGenre.isGenreKey(n)
+        Box {
+            CatRow(
+                label, count, n == hot,
+                (if (n == hot) Modifier.focusRequester(ContentFocus.req) else Modifier).then(
+                    if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier
+                ).then(
+                    if (i == 0) Modifier.focusRequester(firstCat) else Modifier
+                ).then(
+                    if (moveCat && floatingCat == n) Modifier.onPreviewKeyEvent { k ->
+                        // While floating every key belongs to the move: the arrow keys along the list move it (Up/Down,
+                        // Left/Right for the chips of the Apple look), OK puts it down, the other arrow keys do nothing
+                        if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent k.key != Key.Back
+                        when (k.key) {
+                            catPrev -> { CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, -1); true }
+                            catNext -> { CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, 1); true }
+                            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { floatingCat = null; true }
+                            Key.Back -> false
+                            else -> true
+                        }
+                    } else Modifier
+                ),
+                onFocus = { hot = n; inChannels = false; catFocusIdx = i }, onRight = { enterChannels() },
+                onFav = { if (ml != null) listMenu = true else if (plainCat) catMenu = true else if (LiveGenre.isGenreKey(n)) genMenu = true else if (n != FAV_CAT && n != "ALL" && n != "REC" && !LiveGenre.isGenreKey(n)) CatFavs.toggle(ctx, n) },
+                icon = icon, raw = ml != null,
+                floating = moveCat && floatingCat == n
+            ) { if (floatingCat == null) { hot = n; enterChannels() } }   // touch: a tap does not move focus, so set the category here
+            // Menu of a provider category: favorite on/off, hide, move, sorting of all categories
+            var sortMenu by remember { mutableStateOf(false) }
+            // Menu of a genre category (Sports, Movies, ...): hide
+            if (genMenu && LiveGenre.isGenreKey(n)) OptionPopup(
+                listOf("Kategorie ausblenden", "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben"), -1, { genMenu = false }
+            ) { i ->
+                genMenu = false
+                when (i) {
+                    0 -> { if (sel == n) sel = "ALL"; HiddenCats.hide(ctx, n) }
+                    1 -> floatingCat = n
+                    2 -> CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, -1)
+                    3 -> CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, 1)
+                    4 -> CatOrder.toTop(ctx, CatOrder.LIVE, liveMoveKeys, n)
+                    else -> CatOrder.toBottom(ctx, CatOrder.LIVE, liveMoveKeys, n)
+                }
+            }
+            if (catMenu && plainCat) OptionPopup(
+                listOf(
+                    if (n in CatFavs.list) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen", "Kategorie ausblenden",
+                    if (PrivateCats.isPrivate(Kind.LIVE, n)) "Nicht mehr privat" else "Privat machen",
+                    "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben", "Kategorien sortieren …"
+                ), -1, { catMenu = false }
+            ) { i ->
+                catMenu = false
+                val all = liveMoveKeys
+                when (i) {
+                    0 -> CatFavs.toggle(ctx, n)
+                    1 -> { if (sel == n) sel = "ALL"; HiddenCats.hide(ctx, n) }
+                    2 -> privateToggle(ctx, Kind.LIVE, n)
+                    3 -> floatingCat = n
+                    4 -> CatOrder.move(ctx, CatOrder.LIVE, all, n, -1)
+                    5 -> CatOrder.move(ctx, CatOrder.LIVE, all, n, 1)
+                    6 -> CatOrder.toTop(ctx, CatOrder.LIVE, all, n)
+                    7 -> CatOrder.toBottom(ctx, CatOrder.LIVE, all, n)
+                    else -> sortMenu = true
+                }
+            }
+            if (sortMenu) OptionPopup(listOf("Anbieter-Reihenfolge", "A–Z", "Eigene Reihenfolge"), CatOrder.mode(CatOrder.LIVE), { sortMenu = false }) { i ->
+                sortMenu = false
+                CatOrder.setMode(ctx, CatOrder.LIVE, i)
+            }
+            // Menu of an own list: rename, delete
+            if (listMenu && ml != null) OptionPopup(listOf("Umbenennen", "Liste löschen"), -1, { listMenu = false }) { i ->
+                listMenu = false
+                if (i == 0) ask = NameAsk("Liste umbenennen", ml.name) { ChannelLists.rename(ctx, ml.id, it) }
+                else { ChannelLists.delete(ctx, ml.id); sel = "ALL" }
+            }
+        }
+    }
+    // Own list: name, "Add channels", rename and delete; while a list is being filled: the hint and "Done"
+    val listHeaders: @Composable () -> Unit = {
+        // Own list: rename and delete clearly visible above the channels (before only via long OK on the list)
+        if (curList != null) Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AppIcon(AIcon.Lists, Accent1, size = 22.dp)
+            Text(raw = true, text = curList.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            PillButton("Sender hinzufügen", if (list.isEmpty()) Modifier.focusRequester(firstChan) else Modifier, icon = AIcon.Plus) { addTo = curList.id; query = ""; sel = "SEARCH"; addFocusTick++ }
+            PillButton("Umbenennen", icon = AIcon.Edit) { ask = NameAsk("Liste umbenennen", curList.name) { ChannelLists.rename(ctx, curList.id, it) } }
+            Box {
+                PillButton("Liste löschen", icon = AIcon.Close) { askDelete = true }
+                if (askDelete) OptionPopup(listOf("Löschen", "Abbrechen"), -1, { askDelete = false }, listOf(AIcon.Close, AIcon.Left)) { i ->
+                    askDelete = false
+                    if (i == 0) { ChannelLists.delete(ctx, curList.id); sel = "ALL"; LiveMemory.setSel(ctx, "ALL") }
+                }
+            }
+        }
+        if (addList != null) Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AppIcon(AIcon.Plus, Accent1, size = 22.dp)
+            Text(raw = true, text = Lang.tr("Zu „") + addList.name + Lang.tr("“ hinzufügen: OK auf einem Sender fügt ihn hinzu bzw. entfernt ihn wieder"),
+                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            PillButton("Fertig", light = true) { finishAdd() }
+        }
+    }
+    // The channels: the channel list of the classic look, the rows of the guide grid in the Apple look
+    val channelRows: @Composable (Modifier) -> Unit = { m ->
+        if (list.isEmpty()) EmptyState(
+            if (sel == FAV_CAT) AIcon.Heart else AIcon.Live,
+            if (sel == FAV_CAT) "Noch keine Favoriten" else if (sel == "SEARCH") (if (query.isBlank()) "Sender suchen" else "Keine Treffer") else if (curList != null) "Diese Liste ist noch leer" else "Keine Sender",
+            when {
+                sel == "SEARCH" -> if (apple) "Type with the keys above. Channel names and categories are searched." else "Tippe rechts mit der Tastatur. Gesucht wird im Sendernamen und in der Kategorie."
+                sel == FAV_CAT -> "Auf einem Sender OK gedrückt halten und „Zu Favoriten“ wählen."
+                curList != null -> "In „Alle Sender“ oder einer Kategorie auf einem Sender OK gedrückt halten und „Zu …“ wählen."
+                // The whole playlist has no live channels: most likely the content mode is "movies & series only"
+                live.isEmpty() -> "There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only."
+                else -> if (apple) "This category has no channels. Choose another category above." else "In dieser Kategorie gibt es keine Sender. Links eine andere Kategorie wählen."
+            },
+            m
+        ) else LazyColumn(
+            state = chanState,
+            // Held Down/Up key: at most ~9 steps per second, so a weak box is not flooded with scroll animations and rebinds
+            modifier = m.onPreviewKeyEvent { e ->
+                // Apple look: the category chips (or the search keys) are above the grid, Left/Right move through the shows
+                if (apple && e.key == Key.DirectionUp && e.type == KeyEventType.KeyDown && chanFocusIdx == 0) {
+                    if (e.nativeKeyEvent.repeatCount == 0) { if (sel == "SEARCH") { inChannels = false; focusOk(kbFirst) } else backToCategory() }
+                    true
+                }
+                else if (!apple && e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && e.nativeKeyEvent.repeatCount == 0 && backToCategory()) true
+                else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount == 0 &&
+                    GuideWrapLogic.wrapTarget(chanFocusIdx, list.size, e.key == Key.DirectionDown)?.let { wrapChan(it) } != null) true
+                else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount > 0) {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    LiveHold.lastRepeat = now
+                    if (now - LiveHold.lastStep < 110) true else { LiveHold.lastStep = now; false }
+                } else false
+            },
+            verticalArrangement = Arrangement.spacedBy(if (apple) ax(6) else 6.dp), contentPadding = PaddingValues(bottom = if (apple) ax(12) else 40.dp)
+        ) {
+            // In own lists the focus moves along with the channel when moving it (key = channel)
+            itemsIndexed(list, key = if (curList != null) { ix, ch -> ch.id + "#" + ix } else null, contentType = { _, _ -> "ch" }) { i, ch ->
+                ChannelLine(
+                    ch, num = i + 1, modifier = (if (i == 0) Modifier.focusRequester(firstChan) else Modifier)
+                        .then(if (ch.id == restoreId) Modifier.focusRequester(restoreReq) else Modifier)
+                        .then(if (i == list.lastIndex) Modifier.focusRequester(lastChan) else Modifier)
+                        // Favorites: the focus follows a channel that was just moved
+                        .then(if (sel == FAV_CAT) Modifier.followFav(ch.id) else Modifier), inList = curList,
+                    onNewList = { newList(ch.id) },
+                    onFocus = { focusTarget = ch; inChannels = true; chanFocusIdx = i; plScope.launch { holdJump(chanState, i) } },
+                    variants = variantsOf[ch.id].orEmpty(),
+                    favShown = if (sel == FAV_CAT) list else null,
+                    guide = if (apple) guide else null,
+                    onVariant = { v -> ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(v) }
+                ) {
+                    if (addList != null) {
+                        val has = ch.id in addList.ids
+                        if (has) ChannelLists.remove(ctx, addList.id, ch.id) else ChannelLists.add(ctx, addList.id, ch.id)
+                        Toast.makeText(ctx, (if (has) Lang.tr("Entfernt: ") else Lang.tr("Hinzugefügt: ")) + ch.title, Toast.LENGTH_SHORT).show()
+                    } else if (sel == "REC") onPlayNow(ch)   // Recording: play like a movie (seekable)
+                    else { ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(ch) }
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (apple) Box(Modifier.fillMaxSize().background(ApBg)) else FocusedBackdrop(focusedState, Modifier.fillMaxSize())
+        // Apple look (tvOS prototype Live.dc.html): category chips, preview with the selected show, glass guide grid
+        if (apple) Column(Modifier.fillMaxSize().padding(top = ax(4))) {
+            androidx.compose.foundation.lazy.LazyRow(
+                Modifier.fillMaxWidth().then(catWrap), state = catState,
+                contentPadding = PaddingValues(horizontal = ax(100), vertical = ax(8)),
+                horizontalArrangement = Arrangement.spacedBy(ax(10)), verticalAlignment = Alignment.CenterVertically
+            ) {
+                itemsIndexed(names, key = { i, n -> catKeys.getOrElse(i) { "$n#$i" } }) { i, n -> catItem(i, n) }
+            }
+            Row(Modifier.padding(top = ax(12)).fillMaxWidth().height(ax(360)).padding(horizontal = ax(100))) {
+                // The search keys need the whole width: no preview while searching
+                if (sel != "SEARCH") {
+                    FocusedApPreview(focusedState, list, preview = sel != "REC" && inChannels, live = sel != "REC", Modifier.width(ax(640)).fillMaxHeight())
+                    Spacer(Modifier.width(ax(44)))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(ax(10))) {
+                    listHeaders()
+                    if (sel == "SEARCH") {
+                        // Setting "device keyboard": a normal text field opens the device keyboard
+                        if (AppSettings.systemKeyboard) Field(query, { query = it.take(40) }, "Sender suchen", Modifier.fillMaxWidth(), inner = Modifier.focusRequester(kbFirst))
+                        else ApLiveSearch(query, { query = it }, kbFirst, Modifier.fillMaxWidth())
+                    } else FocusedApInfo(focusedState, list, guide, compact = curList != null || addList != null, Modifier.fillMaxWidth().padding(top = ax(14)))
+                }
+            }
+            val panel = RoundedCornerShape(ax(34))
+            Box(
+                Modifier.fillMaxWidth().weight(1f).padding(start = ax(80), end = ax(80), top = ax(22), bottom = ax(24))
+                    .clip(panel).background(Color(0x14FFFFFF)).border(ax(1), Color(0x1FFFFFFF), panel)
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = ax(20))) {
+                    ApGuideTimes(guide, Modifier.fillMaxWidth().height(ax(52)))
+                    Box(Modifier.fillMaxWidth().weight(1f)) { channelRows(Modifier.fillMaxSize()) }
+                }
+                ApGuideNowLine(guide, Modifier.fillMaxSize().padding(start = ax(20), end = ax(20), top = ax(10), bottom = ax(10)))
+            }
+        } else Row(Modifier.fillMaxSize().padding(top = 20.dp)) {
             LazyColumn(
-                (if (apple) Modifier.width(ax(420)).fillMaxHeight().padding(start = ax(96), end = ax(34)) else Modifier.width(270.dp).fillMaxHeight().padding(start = 24.dp, end = 8.dp)).onPreviewKeyEvent { e ->
-                    // Edge wrap only when no category is being moved (a moved category uses Up/Down itself)
-                    if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount == 0 && floatingCat == null &&
-                        GuideWrapLogic.wrapTarget(catFocusIdx, names.size, e.key == Key.DirectionDown)?.let { wrapCat(it) } != null) true
-                    else false
-                },
+                Modifier.width(270.dp).fillMaxHeight().padding(start = 24.dp, end = 8.dp).then(catWrap),
                 state = catState, verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Stable keys: after moving a category, focus and menu state move with the row (duplicates get an index suffix)
-                itemsIndexed(names, key = { i, n -> catKeys.getOrElse(i) { "$n#$i" } }) { i, n ->
-                    val ml = ChannelLists.byKey(n)
-                    if (n.startsWith("DIV")) { ApLiveDivider(); return@itemsIndexed }
-                    if (n == "GUIDE") {
-                        // TV guide as in the design: starts the last watched (otherwise first) channel of the selection and opens the guide
-                        CatRow("TV-Guide", -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Grid) {
-                            val src = list.ifEmpty { live }
-                            val ch = History.ids.firstNotNullOfOrNull { id -> src.firstOrNull { it.id == id && !ParentalLogic.isAdult(it.group, it.title) } } ?: src.firstOrNull()
-                            if (ch != null) { ZapContext.list = src; ZapContext.key = sel; AppNav.openGuide = true; onOpen(ch) }
-                        }
-                        return@itemsIndexed
-                    }
-                    if (n == "MULTI") {
-                        CatRow(Lang.tr("Mehrfachansicht"), -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Layers, raw = true) { showMulti = true }
-                        return@itemsIndexed
-                    }
-                    if (n == "SEARCH") {
-                        CatRow(
-                            Lang.tr("Sender suchen") + if (query.isNotBlank()) ": $query" else "", -1, hot == "SEARCH",
-                            if (hot == "SEARCH") Modifier.focusRequester(ContentFocus.req) else Modifier,
-                            onFocus = { hot = "SEARCH"; sel = "SEARCH"; catFocusIdx = i },
-                            onRight = { runCatching { kbFirst.requestFocus() } },
-                            onFav = {}, icon = AIcon.Edit, raw = true
-                        ) { hot = "SEARCH"; sel = "SEARCH"; runCatching { kbFirst.requestFocus() } }   // touch: no focus change on tap
-                        return@itemsIndexed
-                    }
-                    if (n == "PL") {
-                        // Choose playlists (T-051): tick several shown playlists, "All", or activate one that is not shown yet
-                        var plChanged by remember { mutableStateOf(false) }
-                        val lbl = Lang.tr("Playlist") + ": " + sectionPlaylistValue(ctx, SectionSourceLogic.SECTION_LIVE, AreaSource.selectedKeys(ctx, SectionSourceLogic.SECTION_LIVE))
-                        Box {
-                            CatRow(lbl, -1, false, Modifier.focusRequester(plFocus), onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Download, raw = true) { plChanged = false; plOpen = true }
-                            if (plOpen) SectionPlaylistPopup(SectionSourceLogic.SECTION_LIVE, onChanged = { plChanged = true }) {
-                                plOpen = false; plBack = true
-                                // The chosen category may not exist in the new selection: then "All channels"
-                                if (plChanged) sel = "ALL"
-                            }
-                        }
-                        return@itemsIndexed
-                    }
-                    if (n == "SRC") {
-                        val lbl = Lang.tr("Quelle") + ": " + (if (srcK.isEmpty()) Lang.tr("Alle") else srcK.sorted().mapNotNull { srcNames.getOrNull(it) }.joinToString(", ").ifEmpty { Lang.tr("Keine Playlist") })
-                        CatRow(lbl, -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Sliders, raw = true) {
-                            // One press: All -> first shown playlist -> next -> ... -> All (same order as before)
-                            val cur = if (srcK.size == 1) srcK.first() else -1
-                            val next = cur + 1
-                            AreaSource.selectSource(ctx, SectionSourceLogic.SECTION_LIVE, if (next >= srcNames.size) -1 else next)
-                            // The chosen category may not exist in the other source: then "All channels"
-                            if (sel != FAV_CAT && sel != "ALL" && ChannelLists.byKey(sel) == null) sel = "ALL"
-                        }
-                        return@itemsIndexed
-                    }
-                    if (n == "HIDDEN") {
-                        var hidMenu by remember { mutableStateOf(false) }
-                        val hid = HiddenCats.list.filter { it in groups || it in genres }
-                        Box {
-                            CatRow(Lang.tr("Ausgeblendete") + " (" + hid.size + ")", -1, false, if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier, onFocus = { catFocusIdx = i }, onRight = {}, onFav = {}, icon = AIcon.Sliders, raw = true) { hidMenu = true }
-                            if (hidMenu) OptionPopup(listOf("Alle wieder einblenden") + hid.map { LiveGenre.byKey(it)?.label ?: it }, -1, { hidMenu = false }) { i ->
-                                hidMenu = false
-                                if (i == 0) HiddenCats.showAll(ctx) else HiddenCats.show(ctx, hid[i - 1])
-                            }
-                        }
-                        return@itemsIndexed
-                    }
-                    if (n == "NEW") {
-                        CatRow("Neue Senderliste", -1, false, if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Plus) { newList(null) }
-                        return@itemsIndexed
-                    }
-                    val label = when {
-                        n == FAV_CAT -> "Favoriten"
-                        n == "HOME" -> "Start"
-                        n == "ALL" -> "Alle Sender"
-                        n == "REC" -> "Aufnahmen"
-                        LiveGenre.isGenreKey(n) -> LiveGenre.byKey(n)?.label ?: n
-                        ml != null -> ml.name
-                        else -> n
-                    }
-                    val icon = when {
-                        n == FAV_CAT || n in CatFavs.list -> AIcon.Star
-                        n == "REC" -> AIcon.Download
-                        n == "HOME" -> AIcon.Live
-                        LiveGenre.isGenreKey(n) -> AIcon.Live
-                        ml != null -> AIcon.Lists
-                        else -> null
-                    }
-                    val count = when {
-                        n == FAV_CAT -> favs.size
-                        n == "ALL" -> live.size
-                        n == "HOME" -> 0
-                        n == "REC" -> recs.size
-                        LiveGenre.isGenreKey(n) -> genres[n]?.size ?: 0
-                        ml != null -> ChannelListLogic.resolve(ml, byIdLazy.value).size
-                        else -> groups[n]?.size ?: 0
-                    }
-                    var listMenu by remember { mutableStateOf(false) }
-                    var catMenu by remember { mutableStateOf(false) }
-                    var genMenu by remember { mutableStateOf(false) }
-                    val plainCat = ml == null && n != FAV_CAT && n != "ALL" && n != "REC" && n != "HOME" && !LiveGenre.isGenreKey(n) && groups.containsKey(n)
-                    // Movable: provider categories and genre rows (T-077)
-                    val moveCat = plainCat || LiveGenre.isGenreKey(n)
-                    Box {
-                        CatRow(
-                            label, count, n == hot,
-                            (if (n == hot) Modifier.focusRequester(ContentFocus.req) else Modifier).then(
-                                if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier
-                            ).then(
-                                if (i == 0) Modifier.focusRequester(firstCat) else Modifier
-                            ).then(
-                                if (moveCat && floatingCat == n) Modifier.onPreviewKeyEvent { k ->
-                                    // While floating every key belongs to the move: Up/Down move, OK puts it down, Left/Right do nothing
-                                    if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent k.key != Key.Back
-                                    when (k.key) {
-                                        Key.DirectionUp -> { CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, -1); true }
-                                        Key.DirectionDown -> { CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, 1); true }
-                                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { floatingCat = null; true }
-                                        Key.Back -> false
-                                        else -> true
-                                    }
-                                } else Modifier
-                            ),
-                            onFocus = { hot = n; inChannels = false; catFocusIdx = i }, onRight = { enterChannels() },
-                            onFav = { if (ml != null) listMenu = true else if (plainCat) catMenu = true else if (LiveGenre.isGenreKey(n)) genMenu = true else if (n != FAV_CAT && n != "ALL" && n != "REC" && !LiveGenre.isGenreKey(n)) CatFavs.toggle(ctx, n) },
-                            icon = icon, raw = ml != null,
-                            floating = moveCat && floatingCat == n
-                        ) { if (floatingCat == null) { hot = n; enterChannels() } }   // touch: a tap does not move focus, so set the category here
-                        // Menu of a provider category: favorite on/off, hide, move, sorting of all categories
-                        var sortMenu by remember { mutableStateOf(false) }
-                        // Menu of a genre category (Sports, Movies, ...): hide
-                        if (genMenu && LiveGenre.isGenreKey(n)) OptionPopup(
-                            listOf("Kategorie ausblenden", "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben"), -1, { genMenu = false }
-                        ) { i ->
-                            genMenu = false
-                            when (i) {
-                                0 -> { if (sel == n) sel = "ALL"; HiddenCats.hide(ctx, n) }
-                                1 -> floatingCat = n
-                                2 -> CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, -1)
-                                3 -> CatOrder.move(ctx, CatOrder.LIVE, liveMoveKeys, n, 1)
-                                4 -> CatOrder.toTop(ctx, CatOrder.LIVE, liveMoveKeys, n)
-                                else -> CatOrder.toBottom(ctx, CatOrder.LIVE, liveMoveKeys, n)
-                            }
-                        }
-                        if (catMenu && plainCat) OptionPopup(
-                            listOf(
-                                if (n in CatFavs.list) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen", "Kategorie ausblenden",
-                                if (PrivateCats.isPrivate(Kind.LIVE, n)) "Nicht mehr privat" else "Privat machen",
-                                "Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben", "Kategorien sortieren …"
-                            ), -1, { catMenu = false }
-                        ) { i ->
-                            catMenu = false
-                            val all = liveMoveKeys
-                            when (i) {
-                                0 -> CatFavs.toggle(ctx, n)
-                                1 -> { if (sel == n) sel = "ALL"; HiddenCats.hide(ctx, n) }
-                                2 -> privateToggle(ctx, Kind.LIVE, n)
-                                3 -> floatingCat = n
-                                4 -> CatOrder.move(ctx, CatOrder.LIVE, all, n, -1)
-                                5 -> CatOrder.move(ctx, CatOrder.LIVE, all, n, 1)
-                                6 -> CatOrder.toTop(ctx, CatOrder.LIVE, all, n)
-                                7 -> CatOrder.toBottom(ctx, CatOrder.LIVE, all, n)
-                                else -> sortMenu = true
-                            }
-                        }
-                        if (sortMenu) OptionPopup(listOf("Anbieter-Reihenfolge", "A–Z", "Eigene Reihenfolge"), CatOrder.mode(CatOrder.LIVE), { sortMenu = false }) { i ->
-                            sortMenu = false
-                            CatOrder.setMode(ctx, CatOrder.LIVE, i)
-                        }
-                        // Menu of an own list: rename, delete
-                        if (listMenu && ml != null) OptionPopup(listOf("Umbenennen", "Liste löschen"), -1, { listMenu = false }) { i ->
-                            listMenu = false
-                            if (i == 0) ask = NameAsk("Liste umbenennen", ml.name) { ChannelLists.rename(ctx, ml.id, it) }
-                            else { ChannelLists.delete(ctx, ml.id); sel = "ALL" }
-                        }
-                    }
-                }
+                itemsIndexed(names, key = { i, n -> catKeys.getOrElse(i) { "$n#$i" } }) { i, n -> catItem(i, n) }
             }
-            // With no live channels at all the plain list shows the hint instead of an empty home
             if (sel == "HOME" && live.isNotEmpty()) Box(Modifier.weight(2f).fillMaxHeight().padding(end = 24.dp)) {
                 LiveHome(live, genres.filterKeys { it !in HiddenCats.list }, favs, firstChan, onOpen = { ch, l -> ZapContext.list = l; ZapContext.key = "ALL"; onOpen(ch) })
             } else {
-            Column(if (apple) Modifier.width(ax(620)).fillMaxHeight() else Modifier.weight(0.9f).fillMaxHeight().padding(end = 24.dp)) {
-                // Own list: rename and delete clearly visible above the channels (before only via long OK on the list)
-                if (curList != null) Row(
-                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AppIcon(AIcon.Lists, Accent1, size = 22.dp)
-                    Text(raw = true, text = curList.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    PillButton("Sender hinzufügen", if (list.isEmpty()) Modifier.focusRequester(firstChan) else Modifier, icon = AIcon.Plus) { addTo = curList.id; query = ""; sel = "SEARCH"; addFocusTick++ }
-                    PillButton("Umbenennen", icon = AIcon.Edit) { ask = NameAsk("Liste umbenennen", curList.name) { ChannelLists.rename(ctx, curList.id, it) } }
-                    Box {
-                        PillButton("Liste löschen", icon = AIcon.Close) { askDelete = true }
-                        if (askDelete) OptionPopup(listOf("Löschen", "Abbrechen"), -1, { askDelete = false }, listOf(AIcon.Close, AIcon.Left)) { i ->
-                            askDelete = false
-                            if (i == 0) { ChannelLists.delete(ctx, curList.id); sel = "ALL"; LiveMemory.setSel(ctx, "ALL") }
-                        }
-                    }
-                }
-                if (addList != null) Row(
-                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AppIcon(AIcon.Plus, Accent1, size = 22.dp)
-                    Text(raw = true, text = Lang.tr("Zu „") + addList.name + Lang.tr("“ hinzufügen: OK auf einem Sender fügt ihn hinzu bzw. entfernt ihn wieder"),
-                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    PillButton("Fertig", light = true) { finishAdd() }
-                }
-                if (list.isEmpty()) EmptyState(
-                    if (sel == FAV_CAT) AIcon.Heart else AIcon.Live,
-                    if (sel == FAV_CAT) "Noch keine Favoriten" else if (sel == "SEARCH") (if (query.isBlank()) "Sender suchen" else "Keine Treffer") else if (curList != null) "Diese Liste ist noch leer" else "Keine Sender",
-                    when {
-                        sel == "SEARCH" -> "Tippe rechts mit der Tastatur. Gesucht wird im Sendernamen und in der Kategorie."
-                        sel == FAV_CAT -> "Auf einem Sender OK gedrückt halten und „Zu Favoriten“ wählen."
-                        curList != null -> "In „Alle Sender“ oder einer Kategorie auf einem Sender OK gedrückt halten und „Zu …“ wählen."
-                        // The whole playlist has no live channels: most likely the content mode is "movies & series only"
-                        live.isEmpty() -> "There are no live channels. If there should be some, check Settings > Playlists: the content mode of this playlist may be set to movies & series only."
-                        else -> "In dieser Kategorie gibt es keine Sender. Links eine andere Kategorie wählen."
-                    }
-                ) else LazyColumn(
-                    state = chanState,
-                    // Held Down/Up key: at most ~9 steps per second, so a weak box is not flooded with scroll animations and rebinds
-                    modifier = Modifier.onPreviewKeyEvent { e ->
-                        if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && e.nativeKeyEvent.repeatCount == 0 && backToCategory()) true
-                        else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount == 0 &&
-                            GuideWrapLogic.wrapTarget(chanFocusIdx, list.size, e.key == Key.DirectionDown)?.let { wrapChan(it) } != null) true
-                        else if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.nativeKeyEvent.repeatCount > 0) {
-                            val now = android.os.SystemClock.uptimeMillis()
-                            LiveHold.lastRepeat = now
-                            if (now - LiveHold.lastStep < 110) true else { LiveHold.lastStep = now; false }
-                        } else false
-                    },
-                    verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 40.dp)
-                ) {
-                    // In own lists the focus moves along with the channel when moving it (key = channel)
-                    itemsIndexed(list, key = if (curList != null) { ix, ch -> ch.id + "#" + ix } else null, contentType = { _, _ -> "ch" }) { i, ch ->
-                        ChannelLine(
-                            ch, num = i + 1, modifier = (if (i == 0) Modifier.focusRequester(firstChan) else Modifier)
-                                .then(if (ch.id == restoreId) Modifier.focusRequester(restoreReq) else Modifier)
-                                .then(if (i == list.lastIndex) Modifier.focusRequester(lastChan) else Modifier)
-                                // Favorites: the focus follows a channel that was just moved
-                                .then(if (sel == FAV_CAT) Modifier.followFav(ch.id) else Modifier), inList = curList,
-                            onNewList = { newList(ch.id) },
-                            onFocus = { focusTarget = ch; inChannels = true; chanFocusIdx = i; plScope.launch { holdJump(chanState, i) } },
-                            variants = variantsOf[ch.id].orEmpty(),
-                            favShown = if (sel == FAV_CAT) list else null,
-                            onVariant = { v -> ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(v) }
-                        ) {
-                            if (addList != null) {
-                                val has = ch.id in addList.ids
-                                if (has) ChannelLists.remove(ctx, addList.id, ch.id) else ChannelLists.add(ctx, addList.id, ch.id)
-                                Toast.makeText(ctx, (if (has) Lang.tr("Entfernt: ") else Lang.tr("Hinzugefügt: ")) + ch.title, Toast.LENGTH_SHORT).show()
-                            } else if (sel == "REC") onPlayNow(ch)   // Recording: play like a movie (seekable)
-                            else { ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(ch) }
-                        }
-                    }
-                }
+            Column(Modifier.weight(0.9f).fillMaxHeight().padding(end = 24.dp)) {
+                listHeaders()
+                channelRows(Modifier)
             }
             // Right: what is on the selected channel
             Box(
-                if (apple) Modifier.weight(1f).fillMaxHeight().padding(start = ax(40), end = ax(96))
-                else Modifier.weight(1.1f).fillMaxHeight().padding(start = dpx(30), end = dpx(60), top = dpx(if (sel == "SEARCH" || (sel != "REC" && inChannels)) 70 else 150))
+                Modifier.weight(1.1f).fillMaxHeight().padding(start = dpx(30), end = dpx(60), top = dpx(if (sel == "SEARCH" || (sel != "REC" && inChannels)) 70 else 150))
             ) {
-                if (apple && sel != "SEARCH") FocusedApNow(focusedState, list, preview = sel != "REC" && inChannels) { ch ->
-                    if (sel == "REC") onPlayNow(ch) else { ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(ch) }
-                } else if (sel == "SEARCH") Column(Modifier.fillMaxSize()) {
+                if (sel == "SEARCH") Column(Modifier.fillMaxSize()) {
                     // Compact info on top, then the input field directly above the keyboard (the field has room, the info is smaller)
                     Box(Modifier.weight(1f).fillMaxWidth()) { FocusedNowPanel(focusedState, list.firstOrNull(), compact = true) }
                     Spacer(Modifier.height(10.dp))
@@ -653,18 +716,26 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     FocusedNowPanel(focusedState, list.firstOrNull(), compact = true)
                 } else FocusedNowPanel(focusedState, list.firstOrNull())
             }
-                    }
-}
+            }
+        }
         ask?.let { a -> NameDialog(a.title, a.initial, onDismiss = { ask = null }) { a.onSave(it); ask = null } }
     }
 }
 
-/** Apple-style right side; reads the focused channel only here (see [FocusedNowPanel]). */
+/** Apple look: preview of the focused channel; reads the focused channel only here (see [FocusedNowPanel]). */
 @Composable
-private fun FocusedApNow(focused: State<Item?>, list: List<Item>, preview: Boolean, onWatch: (Item) -> Unit) {
+private fun FocusedApPreview(focused: State<Item?>, list: List<Item>, preview: Boolean, live: Boolean, modifier: Modifier) {
     val ch = focused.value?.takeIf { f -> list.any { it.id == f.id } } ?: list.firstOrNull()
     val num = remember(ch?.id, list) { ch?.let { c -> list.indexOfFirst { it.id == c.id } + 1 } ?: 0 }
-    ApLiveNow(ch, num, preview && focused.value != null && ch?.id == focused.value?.id, onWatch)
+    ApLivePreview(ch, num, preview && focused.value != null && ch?.id == focused.value?.id, live, modifier)
+}
+
+/** Apple look: the focused channel and its selected show next to the preview. */
+@Composable
+private fun FocusedApInfo(focused: State<Item?>, list: List<Item>, guide: ApGuide, compact: Boolean, modifier: Modifier) {
+    val ch = focused.value?.takeIf { f -> list.any { it.id == f.id } } ?: list.firstOrNull()
+    val num = remember(ch?.id, list) { ch?.let { c -> list.indexOfFirst { it.id == c.id } + 1 } ?: 0 }
+    ApLiveInfo(ch, num, guide, compact, modifier)
 }
 
 /** Small dialog: enter a name (on-screen keyboard), save or cancel. */
@@ -695,7 +766,8 @@ private fun CatRow(
     label: String, count: Int, selected: Boolean, modifier: Modifier,
     onFocus: () -> Unit, onRight: () -> Unit, onFav: () -> Unit, icon: AIcon? = null, raw: Boolean = false, floating: Boolean = false, onClick: () -> Unit
 ) {
-    if (General.appleHome) { ApLiveCatRow(label, count, selected, modifier, onFocus, onRight, onFav, raw, floating, onClick); return }
+    // Apple look: a chip in the row on top; Down (in place of Right) enters the channels
+    if (General.appleHome) { ApLiveChip(label, selected, modifier, onFocus, onDown = onRight, onFav = onFav, raw = raw, floating = floating, onClick = onClick); return }
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusS)
     Row(
@@ -731,7 +803,13 @@ private val ROW_DIMS = arrayOf(
 )
 
 @Composable
-private fun ChannelLine(item: Item, modifier: Modifier, inList: ChList?, num: Int = 0, onNewList: () -> Unit, onFocus: () -> Unit = {}, variants: List<Item> = emptyList(), onVariant: (Item) -> Unit = {}, favShown: List<Item>? = null, onClick: () -> Unit) {
+private fun ChannelLine(
+    item: Item, modifier: Modifier, inList: ChList?, num: Int = 0, onNewList: () -> Unit, onFocus: () -> Unit = {}, variants: List<Item> = emptyList(),
+    onVariant: (Item) -> Unit = {}, favShown: List<Item>? = null,
+    /** Apple look: the row is a row of the guide grid */
+    guide: ApGuide? = null, onClick: () -> Unit
+) {
+    val ctx = LocalContext.current
     var f by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     Box {
@@ -740,24 +818,28 @@ private fun ChannelLine(item: Item, modifier: Modifier, inList: ChList?, num: In
     // Wait briefly before loading the guide data: rows that only fly past while scrolling are cancelled and cost nothing
     // While Up/Down is held no guide data is loaded: the row would grow by two lines and the list would re-measure while it scrolls
     // Start with the cached guide data: a row that comes into view is composed once with its program, not first empty
-    val epg by produceState(Epg.peek(item) ?: emptyList(), item.id) {
+    // null = not loaded yet (the guide grid of the Apple look shows an empty bar instead of "No programme info")
+    val epgOrNull by produceState(Epg.peek(item), item.id) {
         // The same row slot can show another channel (list changed): never keep the previous channel's program
         val cached = Epg.peek(item)
-        value = cached ?: emptyList()
+        value = cached
         if (cached != null) return@produceState
         kotlinx.coroutines.delay(150)
         while (LiveHold.active()) kotlinx.coroutines.delay(120)
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Epg.now(item) }   // off the main thread: the guide lookup must not block scrolling
     }
+    val epg = epgOrNull ?: emptyList()
     // Round 17b: the selected channel floats forward as light glass with a shadow (instead of a frame)
     val sc by androidx.compose.animation.core.animateFloatAsState(if (f) focusScale(1.03f) else 1f, label = "chl")
     val dims = ROW_DIMS[General.channelRowSize.coerceIn(0, 2)]
-    if (General.appleHome) ApChannelFrame(
+    if (guide != null) ApGuideRow(
+        item, num, epgOrNull, f, guide,
         modifier.onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
+            // Left/Right: previous/next show; OK on a later show sets or deletes its reminder, otherwise it plays the channel
+            .onPreviewKeyEvent { apGuideKey(guide, epgOrNull, it) }
             .menuKeys(onMenu = { menu = true }, onLong = { menu = true })
-            .clickable(onClick = onClick),
-        f
-    ) { ApChannelRow(item, num, epg, f) } else Row(
+            .clickable { if (!apGuideOk(ctx, item, epgOrNull, guide)) onClick() }
+    ) else Row(
         modifier.fillMaxWidth().height(dims.height)   // fixed height: rows no longer grow when guide data arrives, so the list never re-measures while scrolling
             .graphicsLayer { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
             .clip(shape)

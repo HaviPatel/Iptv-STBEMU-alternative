@@ -164,9 +164,9 @@ internal fun AppleSearch(tab: Int, onOpen: (Item) -> Unit) {
     }
 }
 
-/** One key of the search keyboard. */
+/** One key of the search keyboard (also used by the Live TV channel search). */
 @Composable
-private fun ApKey(label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun ApKey(label: String, modifier: Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     Box(
         modifier.height(ax(70)).clip(RoundedCornerShape(ax(14)))
