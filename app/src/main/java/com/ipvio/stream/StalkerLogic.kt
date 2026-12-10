@@ -259,9 +259,59 @@ object StalkerLogic {
         // Portals often send the cover as a path without a server ("/stalker_portal/screenshots/…")
         cover(src, f)?.let { sb.append(" tvg-logo=\"").append(attr(it)).append('"') }
         sb.append(" group-title=\"").append(attr(category.ifBlank { "Filme" })).append('"')
+        addedAttr(sb, f)
         // Movies with their own files ("has_files", cmd "/media/<id>.mpg"): the file is looked up at play time
         val url = if (needsFileLookup(f, cmd)) itemUrl(src.key, "mfile", f["id"]!!.trim()) else itemUrl(src.key, "movie", cmd)
         return sb.append(',').append(n).append('\n').append(url).toString()
+    }
+
+    /** Writes the portal's "added" date as added="<Unix seconds>", so "Recently added" can sort by it (#22). */
+    private fun addedAttr(sb: StringBuilder, f: Map<String, String>) {
+        val t = addedSeconds(f["added"])
+        if (t > 0L) sb.append(" added=\"").append(t).append('"')
+    }
+
+    private val ADDED_DATE = Regex("""^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?""")
+    private val ADDED_DOTTED = Regex("""^(\d{1,2})\.(\d{1,2})\.(\d{4})""")
+
+    /**
+     * The date a portal added a title, as Unix seconds (0 = none or unreadable). Ministra sends "2024-05-12 14:33:22";
+     * other portals send Unix seconds or milliseconds, or "12.05.2024". Read as UTC: only the order matters.
+     */
+    fun addedSeconds(raw: String?): Long {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty() || s == "0" || s.equals("null", true)) return 0L
+        if (s.all(Char::isDigit)) {
+            val n = s.toLongOrNull() ?: return 0L
+            val sec = if (n > 100_000_000_000L) n / 1000 else n
+            return if (sec in MIN_ADDED..MAX_ADDED) sec else 0L
+        }
+        ADDED_DATE.find(s)?.let { m ->
+            val g = m.groupValues
+            return civil(g[1].toInt(), g[2].toInt(), g[3].toInt(), g[4].toIntOrNull() ?: 0, g[5].toIntOrNull() ?: 0, g[6].toIntOrNull() ?: 0)
+        }
+        ADDED_DOTTED.find(s)?.let { m ->
+            val g = m.groupValues
+            return civil(g[3].toInt(), g[2].toInt(), g[1].toInt(), 0, 0, 0)
+        }
+        return 0L
+    }
+
+    /** 2000-01-01 to 2100-01-01: anything outside is a broken value. */
+    private const val MIN_ADDED = 946_684_800L
+    private const val MAX_ADDED = 4_102_444_800L
+
+    /** Unix seconds of a UTC date and time (days-from-civil, no java.time so it works on every Android version). */
+    private fun civil(y0: Int, mo: Int, d: Int, h: Int, mi: Int, se: Int): Long {
+        if (mo !in 1..12 || d !in 1..31 || h !in 0..23 || mi !in 0..59 || se !in 0..60) return 0L
+        val y = if (mo <= 2) y0 - 1 else y0
+        val era = (if (y >= 0) y else y - 399) / 400
+        val yoe = y - era * 400
+        val doy = (153 * (mo + (if (mo > 2) -3 else 9)) + 2) / 5 + d - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        val days = era * 146_097L + doe - 719_468L
+        val t = days * 86_400L + h * 3_600L + mi * 60L + se
+        return if (t in MIN_ADDED..MAX_ADDED) t else 0L
     }
 
     /** Cover of a movie/series; relative paths ("/stalker_portal/screenshots/…") are resolved against the portal. */
@@ -284,6 +334,7 @@ object StalkerLogic {
         val sb = StringBuilder("#EXTINF:-1")
         cover(src, f)?.let { sb.append(" tvg-logo=\"").append(attr(it)).append('"') }
         sb.append(" group-title=\"").append(attr(catName.ifBlank { "Serien" })).append('"')
+        addedAttr(sb, f)
         return sb.append(',').append(n).append(" S01E01").append('\n').append(seriesUrl(src.key, id, catId, mode)).toString()
     }
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix (Stalker): movie and series categories showed the oldest loaded titles first, so new titles from the provider looked as if they never came; every category row, the category preview and the Boomer "New" rows now start with the newest titles. The provider's "added" date is kept for Stalker movies and series, so "Recently added" and "Recently Added" on the home screen list the newest titles of all categories first; the "Recently Added" tile no longer turns its list round when a provider sends no dates (B-050). Not device tested yet
 - Refresh button (Apple look): the round arrow in the top bar, the "Refresh lists" home tile and the Control Center download the lists from the provider again right away and show how many new movies and series came in (B-045)
 - Movies and Series (Apple look): tvOS-style pages with a big picture, buttons for Categories, All, New and Top rated, shelves of posters and "See all" cards; glass tab bar that fades while scrolling; cards lift with a light sweep instead of a white ring; tall display font for big titles (B-046)
 - Control Center (Apple look): the menu button opens a panel with profiles, Refresh lists, sleep timer, subtitles, movie language, kids lock, Search and Settings (B-047)

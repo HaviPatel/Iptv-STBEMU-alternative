@@ -390,3 +390,12 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: open Search: focus on "A". Type "pus": results appear. "123" shows the digits. Hold Delete: the text clears. "Say it" opens the voice search.
 - Status: not device tested.
 
+
+### B-050 Newest provider titles first: category rows and Recently Added
+
+- Expected: on a Stalker portal the app keeps each movie's and series' "added" date from the provider. Every category row (Apple and classic Movies/Series pages, the home rows of provider categories), the category preview and tile on the Categories page, and the Boomer "New movies"/"New series" rows start with the newest titles by that date, the same order the category opens in. Without dates (plain M3U lists, portals that send none) they start with the last titles of the list, as the category page does. The "Recently Added" home tile opens every movie and series, newest first by date; without dates it opens the 40 newest in that order (not turned round). Settings > Diagnostics > Log says "Stalker: N of M movies and series have an added date" after each load.
+- Marker: `private fun newestRow(` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `fun addedSeconds(` in `app/src/main/java/com/ipvio/stream/StalkerLogic.kt`
+- Marker: `fun openRecent()` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Test steps: press "Refresh lists" once after the update. Open Movies: each category row starts with the provider's newest movies (compare with the same category in the provider's own app or STBEmu). Open a category: the first titles match the row. Open the "Recently Added" tile on the home screen: the newest movies and series of all categories come first. Settings > Diagnostics > Log shows the "added date" line with a number above 0.
+- Status: not device tested.

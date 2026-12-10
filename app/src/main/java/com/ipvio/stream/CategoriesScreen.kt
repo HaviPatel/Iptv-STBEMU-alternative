@@ -268,7 +268,7 @@ private fun ListMode(
         val unique = { l: List<Item> -> TopRatedLogic.collapse(l, { it.tmdb }, { MetaRepo.cached(it)?.tmdbId ?: 0 }, { it.kind == Kind.SERIES }) }
         if (c == null) emptyList<Item>()
         else if (isTopEntry(c.first)) unique(c.second).take(40)
-        else unique(StalkerMore.withAdded(c.first, c.second)).takeLast(40).reversed()
+        else RecentSortLogic.newestN(unique(StalkerMore.withAdded(c.first, c.second)), 40) { it.added }
     }
     val ctx = LocalContext.current
     // Stayed on the category briefly: fetch the next portion from the portal (not while scrolling quickly)
@@ -555,7 +555,7 @@ private fun CatTile(name: String, items: List<Item>, modifier: Modifier, onClick
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, label = "tile")
     val shape = RoundedCornerShape(DS.RadiusL)
-    val picks = remember(items) { (if (isTopEntry(name)) items.take(3) else items.takeLast(3).reversed()) }
+    val picks = remember(items) { (if (isTopEntry(name)) items.take(3) else RecentSortLogic.newestN(items, 3) { it.added }) }
     val ver = Classifier.version
     val posters = remember(picks, ver) { picks.mapNotNull { MetaRepo.cached(it)?.poster?.let { p -> cardPoster(p) } } }
     val backdrop = remember(picks, ver) { picks.firstNotNullOfOrNull { MetaRepo.cached(it)?.backdrop } }
