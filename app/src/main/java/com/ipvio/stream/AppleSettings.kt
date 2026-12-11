@@ -76,7 +76,7 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
         return
     }
 
-    val sections = listOf("Profiles", "Language", "Subtitles", "Parental controls", "Updates", "Advanced")
+    val sections = listOf("Profiles", "Language", "Subtitles", "Parental controls", "Updates", "Mom's phone", "Advanced")   // T-091: Mom's phone
     val secReqs = remember { List(sections.size) { if (it == 0) ContentFocus.req else FocusRequester() } }
     LaunchedEffect(Unit) {
         if (LastFocus.pending != null) return@LaunchedEffect
@@ -86,10 +86,10 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
     val all = PlaylistStore.channels
 
     // tvOS look (prototype Settings): a big coloured icon for the section in focus above the list
-    val secIcons = listOf(AIcon.Person, AIcon.Globe, AIcon.Lists, AIcon.Lock, AIcon.Download, AIcon.Gear)
+    val secIcons = listOf(AIcon.Person, AIcon.Globe, AIcon.Lists, AIcon.Lock, AIcon.Download, AIcon.Phone, AIcon.Gear)
     val secColors = listOf(
         Color(0xFF9F7AEA) to Color(0xFF5A3FD1), Color(0xFF3AA0FF) to Color(0xFF1456C4), Color(0xFF1FC8B0) to Color(0xFF0B7B78),
-        Color(0xFFFF9F2E) to Color(0xFFD4520C), Color(0xFF34D27A) to Color(0xFF0E8A45), Color(0xFF9AA0AB) to Color(0xFF4B505B)
+        Color(0xFFFF9F2E) to Color(0xFFD4520C), Color(0xFF34D27A) to Color(0xFF0E8A45), Color(0xFFFF6B8B) to Color(0xFFC2245A), Color(0xFF9AA0AB) to Color(0xFF4B505B)
     )
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF1D2236), Color(0xFF0B0D16), Color(0xFF05060B)), radius = 2000f, center = androidx.compose.ui.geometry.Offset(480f, 320f)))) {
         Row(Modifier.fillMaxSize().padding(start = ax(96), end = ax(96), top = ax(26)), horizontalArrangement = Arrangement.spacedBy(ax(104))) {
@@ -100,7 +100,7 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) { AppIcon(secIcons[sec], Color.White, size = ax(72)) }
                 sections.forEachIndexed { i, s ->
-                    val mark = if (i == 5) (if (Parental.pinSet && !unlocked) "PIN" else "›") else "›"
+                    val mark = if (i == sections.lastIndex) (if (Parental.pinSet && !unlocked) "PIN" else "›") else "›"
                     ApSection(s, mark, i == sec, Modifier.focusRequester(secReqs[i])) { sec = i }
                 }
             }
@@ -178,6 +178,7 @@ internal fun AppleSettings(tab: Int, onAdd: () -> Unit, reload: () -> Unit) {
                         }
                         ApRowToggle("Check automatically", "Looks for a new version when the app starts", auto) { auto = it; AppUpdate.setAuto(ctx, it) }
                     }
+                    5 -> ApMomPhone { toast = it }
                     else -> if (Parental.pinSet && !unlocked) ApPinPad(onOk = { pin ->
                         if (Parental.verify(ctx, pin)) { unlocked = true; true } else { toast = Parental.pinError().ifBlank { "Wrong PIN" }; false }
                     }) else ApGroup {
@@ -219,6 +220,71 @@ private fun ApSection(label: String, mark: String, selected: Boolean, modifier: 
         val fg = if (f) Color.Black else if (selected) Color.White else Color(0xD1FFFFFF)
         Text(raw = true, text = label, color = fg, fontSize = axs(26), fontWeight = FontWeight.Medium, maxLines = 1)
         Text(raw = true, text = mark, color = fg.copy(alpha = .6f), fontSize = axs(if (mark == "›") 26 else 18), fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/**
+ * T-091: pair Mom's phone with this TV (QR code), see who is watching, unpair. On the phone: the paired TV and unpair.
+ */
+@Composable
+private fun ApMomPhone(say: (String) -> Unit) {
+    val ctx = LocalContext.current
+    @Suppress("UNUSED_VARIABLE") val t = HandoffUi.tick
+    var code by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    LaunchedEffect(confirm) { if (confirm) { delay(5_000); confirm = false } }
+    // The code is valid for a few minutes; the TV pairs by itself when the phone scans it
+    LaunchedEffect(code, HandoffUi.tick) {
+        if (code == null) return@LaunchedEffect
+        if (Handoff.isTv) { code = null; say("Mom's phone is paired"); return@LaunchedEffect }
+        val left = Handoff.pairUntil - System.currentTimeMillis()
+        if (left <= 0L) { Handoff.cancelPairing(); code = null; say("The code expired. Show a new one."); return@LaunchedEffect }
+        delay(left); if (!Handoff.isTv) { Handoff.cancelPairing(); code = null; say("The code expired. Show a new one.") }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (!Handoff.paired) Handoff.cancelPairing() } }
+    val where = if (Handoff.holdsKey) (if (Handoff.isTv) "This TV" else "This phone") else (if (Handoff.isTv) "Mom's phone" else "The TV")
+    val unpair: () -> Unit = {
+        if (!confirm) confirm = true
+        else {
+            confirm = false
+            val wasPhone = Handoff.isPhone
+            Handoff.unpair(ctx)
+            if (wasPhone) Profiles.restart(ctx) else say("Unpaired. The phone can no longer use the login.")
+        }
+    }
+    val c = code
+    when {
+        Handoff.isPhone -> ApGroup {
+            ApRowValue("Paired TV", "This phone takes turns with it", Handoff.peerName.ifBlank { "TV" }) { }
+            ApRowValue("Watching on", "Only one of them uses the login at a time", where) { }
+            ApRowAction(if (confirm) "Press again to unpair" else "Unpair", "Removes the copied login and lists from this phone", "Unpair", onClick = unpair)
+        }
+        c != null -> Column(verticalArrangement = Arrangement.spacedBy(ax(22))) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ax(40)), verticalAlignment = Alignment.CenterVertically) {
+                QrImage(c, ax(320))
+                Column(verticalArrangement = Arrangement.spacedBy(ax(14))) {
+                    listOf(
+                        "1. Open the camera on Mom's phone and point it at the code.",
+                        "2. Tap the link that appears. Install IPVIO Stream there if the phone does not have it yet.",
+                        "3. Tap Open IPVIO Stream. The phone copies the login and the lists from this TV."
+                    ).forEach { Text(raw = true, text = it, color = Color.White, fontSize = axs(24)) }
+                }
+            }
+            Text(raw = true, color = Color(0x8CFFFFFF), fontSize = axs(20),
+                text = "The phone and the TV must be on the same home Wi-Fi, not a guest network. If the phone can't reach the TV, the router may keep devices apart (AP or client isolation): turn that off. Tip: reserve this TV's address in the router so the phone finds it faster.")
+            ApGroup { ApRowAction("Cancel", "The code stops working", "Cancel") { Handoff.cancelPairing(); code = null } }
+        }
+        Handoff.isTv -> ApGroup {
+            ApRowValue("Paired phone", "Takes turns with this TV on your home Wi-Fi", Handoff.peerName.ifBlank { "Phone" }) { }
+            ApRowValue("Watching on", "Only one of them uses the login at a time", where) { }
+            ApRowAction(if (confirm) "Press again to unpair" else "Unpair", "The phone can no longer use the login", "Unpair", onClick = unpair)
+        }
+        else -> ApGroup {
+            ApRowAction("Pair Mom's phone", "Show a code to scan with the phone's camera", "Pair") {
+                if (PlaylistStore.allUrls(ctx).none { StalkerLogic.isSource(it) }) say("Add the portal login on this TV first")
+                else code = Handoff.startPairing(ctx) ?: run { say("Connect the TV to your home Wi-Fi first"); null }
+            }
+        }
     }
 }
 

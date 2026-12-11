@@ -91,3 +91,36 @@ Changes take effect on the TV at once.
 | "The device is not connected to a Wi-Fi" on the TV | Connect the TV to the Wi-Fi first. |
 | Button on the phone says "Error. Is the TV still on?" | The TV app must be open and running. |
 | Titles do not show up | The playlist must be loaded on the TV first. |
+
+## Watch on the phone, one device at a time (T-091)
+
+The same app also runs on an Android phone. After pairing, the phone and the TV take turns with the TV's provider login: only one of them talks to the provider at a time.
+
+### Pairing (once)
+
+1. TV: **Settings > Mom's phone > Pair Mom's phone**. The TV shows a QR code for 5 minutes.
+2. Phone: open the camera and point it at the code. Tap the link. If the app is not installed yet, the page has a download button for `IPVIO-Stream.apk`.
+3. Tap **Open IPVIO Stream**. The phone copies the login and the saved lists from the TV over the home Wi-Fi and restarts.
+
+The phone never downloads the lists from the provider. When the TV refreshes its lists, the phone copies the new files the next time it talks to the TV.
+
+### Switching
+
+- **Watch on phone** (lock card on the phone): the TV closes its player and forgets its provider session, then the phone waits 3 seconds and starts. What the TV was playing continues on the phone at the same position (movies and episodes; live channels restart live).
+- **Watch on TV** (lock card on the TV): the phone stops first, the TV waits 3 seconds and starts, and continues the title.
+- If the other device does not answer (app closed, phone off, TV asleep), the first press only explains that, and nothing starts. A second press within 30 seconds starts anyway: a device whose app is not running does not stream.
+- The phone stops playing and forgets its provider session as soon as Mom leaves the app or the phone leaves the home Wi-Fi. It never uses mobile data for the app (the app is bound to the Wi-Fi network).
+- The device without the key shows a full-screen lock card and sends nothing to the provider: no playback, no list or category refresh, no episode lists, no logos from the provider.
+
+### Router tips
+
+- Both devices must be on the same home network. Different bands of the same router (6 GHz and 5 GHz) are fine; a guest network is not.
+- If pairing says it cannot reach the TV, the router may keep devices apart ("AP isolation" or "client isolation"). Turn that off for the main network.
+- Reserving the TV's address in the router (DHCP reservation) makes the phone find it right away. Without it, the phone looks the TV up on the network by itself.
+
+### Same device to the provider
+
+The phone uses the TV's login exactly as stored (portal, MAC address, serial, device IDs, box model), sends the same request headers as the TV, and copies the TV's player user agent. Small differences of the Android system itself (for example the details of the secure connection) cannot be hidden. Both devices use the same home internet address.
+
+Not device tested yet.
+

@@ -417,3 +417,32 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Marker: `label = "tvdock"` in `app/src/main/java/com/ipvio/stream/TvHome.kt`
 - Test steps: watch a movie and an episode of a series from deep in a big category, close the app fully and open it again. Movies and Series each show the title in "History" at the top. On the home screen focus Series in the dock and press Up: the dock slides away and the Play button is free; press Down: it comes back.
 - Status: not device tested.
+
+### B-053 Mom's phone: pairing by QR code
+
+- Expected: TV Settings has a "Mom's phone" section between Updates and Advanced. "Pair Mom's phone" shows a QR code with three steps and router tips for 5 minutes; the TV needs a portal (Stalker) login. Scanning it on the phone and tapping "Open IPVIO Stream" copies the login and the saved lists from the TV, then the phone app restarts with the TV's lists. The TV then shows the paired phone, who is watching, and "Unpair" (press twice). Unpair on the phone removes the copied login and lists.
+- Marker: `5 -> ApMomPhone { toast = it }` in `app/src/main/java/com/ipvio/stream/AppleSettings.kt`
+- Marker: `android:host="pair"` in `app/src/main/AndroidManifest.xml`
+- Marker: `fun pairWith(c: Context, link: String): String` in `app/src/main/java/com/ipvio/stream/Handoff.kt`
+- Test steps: on the TV open Settings > Mom's phone > Pair Mom's phone. Scan with the S25 camera, tap the link, tap "Open IPVIO Stream". The phone shows "Pairing with the TV…", then restarts and shows "Playing on the TV". The TV's settings show the phone's model. With guest Wi-Fi on the phone, pairing says it can't reach the TV and names isolation.
+- Status: not device tested.
+
+### B-054 One device at a time: Watch on phone / Watch on TV
+
+- Expected: only the device that holds the key talks to the provider. The other shows a full-screen lock card ("Playing on Mom's phone" with "Watch on TV" on the TV, "Playing on the TV" with "Watch on phone" on the phone); Back sends the app to the background. Pressing the button stops the other device first (player closed, provider session forgotten), waits 3 seconds, then continues the same movie or episode at the same position (live channels start live). If the other device does not answer, the first press says so and nothing starts; a second press within 30 seconds starts anyway. A TV app that starts while the phone holds the key shows the lock card before any provider request.
+- Marker: `if (!Handoff.mayUsePortal()) return null` in `app/src/main/java/com/ipvio/stream/StalkerApi.kt`
+- Marker: `if (Handoff.blocksHost(chain.request().url.host))` in `app/src/main/java/com/ipvio/stream/DevicePerf.kt`
+- Marker: `!Handoff.holdsKey -> LockCard()` in `app/src/main/java/com/ipvio/stream/HandoffUi.kt`
+- Marker: `fun winner(a: KeyState, b: KeyState): KeyState` in `app/src/main/java/com/ipvio/stream/HandoffLogic.kt`
+- Test steps: play a movie on the TV, press "Watch on phone" on the phone: the TV closes the player and shows the lock card, the phone starts the movie at the same minute after about 3 seconds. Press "Watch on TV" on the TV: the phone closes, the TV continues. Close the phone app and press "Watch on TV": the first press explains, the second starts. Turn the Fire TV off while the phone plays, turn it on and open the app: it shows the lock card.
+- Status: not device tested.
+
+### B-055 Phone: home Wi-Fi only, lists from the TV, full screen
+
+- Expected: the paired phone plays only on the home Wi-Fi saved at pairing (checked by the router's address and network range); off it, or when Wi-Fi drops, the player closes and a card asks to connect to the home Wi-Fi. The app is bound to the Wi-Fi network, so it never uses mobile data. Leaving the app stops playback. The phone never downloads lists from the provider; after the TV refreshes its lists, the phone copies the new files and uses them on the next start. Sideways screens on a phone use the whole screen.
+- Marker: `fun mayDownloadList(): Boolean` in `app/src/main/java/com/ipvio/stream/Handoff.kt`
+- Marker: `Handoff.copiedList(u)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` in `app/src/main/java/com/ipvio/stream/MobilePrefs.kt`
+- Test steps: while the phone plays, turn off its Wi-Fi: the player closes and "Connect to your home Wi-Fi" shows; mobile data does not start playback. Refresh lists on the TV, then press "Watch on phone" and restart the phone app: the new titles show. Status bar and navigation bar are hidden; a swipe from the edge shows them.
+- Status: not device tested.
+

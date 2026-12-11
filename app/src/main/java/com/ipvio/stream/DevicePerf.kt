@@ -55,5 +55,12 @@ object DevicePerf {
         .allowRgb565(true)
         .bitmapFactoryMaxParallelism(profile.decoders)
         .crossfade(false)
+        // T-091: no logo requests to the portal from the paired device that does not hold the login
+        .okHttpClient {
+            okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+                if (Handoff.blocksHost(chain.request().url.host)) throw java.io.IOException("handoff: portal locked")
+                chain.proceed(chain.request())
+            }.build()
+        }
         .build()
 }

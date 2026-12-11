@@ -1,6 +1,6 @@
 # T-091: Mom's phone with a one-device-at-a-time handoff to the TV
 
-Status: **PLAN, waiting for the maintainer's approval** (CLAUDE.md sections 5 and 6: phone-to-TV transfer, manifest, new network code).
+Status: **BUILT on `work/phone-handoff`, not device tested.** Plan approved by the maintainer on 2026-12-11 ("Build it").
 Branch: `work/phone-handoff` (from `work/apple-home` at 6e98c88).
 
 ## 1. Goal
@@ -138,3 +138,32 @@ No new dependencies. No storage format change (new prefs file only).
   TV could start too. The TV only waits 4 seconds for the phone. Accepted; noted for the device test.
 - Portal sessions are forgotten, not logged out (Stalker portals have no reliable log-out call); the next login from
   the other device replaces the token, the same as when a box restarts.
+
+## 12. As built (differences from the plan)
+
+- Files: `HandoffLogic.kt` (pure Kotlin: key state, winner, links, signing, AES-GCM, list file rules), `Handoff.kt`
+  (state, gate, messages, pairing, list copy, resume), `HandoffNet.kt` (client, `HandoffServer`, pairing web page),
+  `HandoffUi.kt` (lock card, home Wi-Fi card, pairing card), section "Mom's phone" in `AppleSettings.kt`. The planned
+  `HandoffGate.kt`, `HandoffServer.kt` and `PhoneHome.kt` are part of those files; `PlayerScreen.kt` is unchanged (the
+  player is closed from `MainActivity`).
+- Home Wi-Fi: no location permission. The phone stores a fingerprint of the home network at pairing (router address of
+  the default route plus the IPv4 network range) and compares it on every Wi-Fi change.
+- Pairing has no 6-digit code: the QR code only. The pairing web page on the TV has "Open IPVIO Stream" and a download
+  button. If the phone cannot reach the TV, the phone names guest networks and AP/client isolation.
+- Stop not confirmed: when the other device does not answer, the first press of Watch on TV / Watch on phone explains and
+  starts nothing; a second press within 30 seconds starts. This replaces the automatic take-over after 10 seconds.
+- A TV that starts with no answer from the phone takes the key back (with a higher number than the phone's), so a phone
+  that took the key alone always stops when it next talks to the TV.
+- Resume: the device that stops sends the title, season, episode and the saved position with its answer; the device that
+  starts opens that title at that position (`Handoff.Play`, `MainActivity`).
+- The phone copies the TV's language filter (so the TV's stored list fits) and the TV's `http.agent` (player user agent).
+- The phone stops and forgets its session as soon as the app goes to the background (no 30-second delay).
+- Phone layout: the existing app screens (Apple look) on the phone in landscape, now full screen with the system bars
+  hidden. A separate phone home was not built.
+- No background service on the TV: Watch on TV is pressed on the TV, so the TV app is running when it matters. If the
+  Fire TV closed the app, the phone gets no answer and needs the second press.
+
+Checks: JVM `HandoffLogicTest` 9/9 (local Kotlin compiler, JUnit 4.13.2); `Handoff.kt`, `HandoffNet.kt` and
+`HandoffLogic.kt` compile against `android.jar` with stubs for the other app classes; Compose files only by CI.
+Behaviour register B-053 to B-055. Not device tested.
+

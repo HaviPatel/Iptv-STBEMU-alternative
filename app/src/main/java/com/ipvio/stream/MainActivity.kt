@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -45,6 +46,10 @@ class MainActivity : ComponentActivity() {
         if (!pick) AppSettings.init(this)
         General.init(this)
         AppDns.init(this)   // T-049f: before the first connection
+        // T-091: phone/TV handoff state before the playlist is read (a paired phone puts copied lists in place first)
+        Handoff.init(this)
+        HandoffUi.attach()
+        pairLink(intent)
         // T-047: read the stored playlist while the first screen is built (not with the profile picker: the profile is not chosen yet)
         if (!pick) Thread({ runCatching { PlaylistStore.preread(applicationContext) } }, "list-preread").start()
         // T-047: parse the dictionary of the UI language off the main thread while the first screen is built (German: nothing to do)
@@ -86,10 +91,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(Reminders.EXTRA_CH)?.let { AppNav.openChannel = it }
+        pairLink(intent)
+    }
+
+    /** T-091: opened by the pairing link (phone): the pairing card takes it from here (see [HandoffHost]). */
+    private fun pairLink(i: android.content.Intent?) {
+        val d = i?.data ?: return
+        if (i.action == android.content.Intent.ACTION_VIEW && d.scheme == "ipvio" && d.host == "pair") HandoffUi.link = d.toString()
     }
 
     override fun onStart() {
         super.onStart()
+        Handoff.onForeground()
         Reminders.foreground = true
         // W-010b: fetch changes from the other devices (only once AppContent has started the live sync)
         LiveSync.onForeground()
@@ -99,6 +112,8 @@ class MainActivity : ComponentActivity() {
         Reminders.foreground = false
         // W-010b: upload pending changes when leaving the app
         LiveSync.onBackground()
+        // T-091: the phone stops playing when Mom leaves the app (nothing streams in the background)
+        Handoff.onBackground()
         super.onStop()
     }
 
@@ -181,7 +196,7 @@ fun App(pick: Boolean = false) {
         if (!picked) ProfilePicker { id -> Profiles.select(c, id); AppSettings.init(c); Parental.init(c); LangFilter.init(c); Boomer.init(c); HomeLayout.init(c); BoomerLayout.init(c); picked = true }
         else {
             LaunchedEffect(Unit) { delay(10_000); runCatching { SportAlerts.run(c.applicationContext) } }   // after the start: the playlist and the home screen come first
-            Box(Modifier.fillMaxSize()) { AppContent(); SportAlertHost() }
+            Box(Modifier.fillMaxSize()) { AppContent(); SportAlertHost(); HandoffHost() }
         }
         // New version available: dialog with one button (above every screen)
         UpdatePromptHost()
@@ -455,6 +470,32 @@ private fun AppContent() {
     }
     // "Stop" on the phone: close the player
     LaunchedEffect(RemoteHub.closeTick) { if (RemoteHub.closeTick > 0 && playing != null) playing = null }
+    // T-091: the other device took the login (or the phone left the home Wi-Fi or the app): close the player at once.
+    // Remember what was playing, so the device that takes over can continue there.
+    DisposableEffect(Unit) {
+        Handoff.onClosePlayer = { playing?.takeIf { it.archive == null }?.let { Handoff.notePlaying(it.itemId, it.season, it.episode, it.live) }; playing = null }
+        onDispose { Handoff.onClosePlayer = null }
+    }
+    SideEffect { Handoff.nowPlaying = playing?.takeIf { it.archive == null }?.let { Handoff.Play(it.itemId, it.season, it.episode, it.live, 0L) } }
+    // Never start playback on the paired device that does not hold the login (lock card, phone remote, reminders)
+    LaunchedEffect(playing, HandoffUi.tick) { if (playing != null && Handoff.paired && !Handoff.holdsKey) playing = null }
+    // T-091: this device just took over: continue the title the other device was playing
+    LaunchedEffect(HandoffUi.tick, all) {
+        val r = Handoff.resume ?: return@LaunchedEffect
+        if (!Handoff.holdsKey || all.isEmpty()) return@LaunchedEffect
+        val it = all.firstOrNull { x -> x.id == r.id } ?: run { Handoff.resume = null; return@LaunchedEffect }
+        Handoff.resume = null
+        General.startupHandled = true
+        top = null; trail.clear(); browse = null; cats = null; adding = false
+        when (it.kind) {
+            Kind.LIVE -> { ZapContext.list = liveAll; ZapContext.key = "ALL"; start(it, it.title, it.url) }
+            Kind.MOVIE -> start(it, it.title, it.url, r.pos)
+            Kind.SERIES -> {
+                val ep = LazySeries.full(it).episodes.firstOrNull { e -> e.season == r.season && e.num == r.ep }
+                if (ep != null) start(it, it.title + " S" + ep.season + "E" + ep.num, pickVariant(ep, null, null, null, PlaybackPrefs.cap(ctx)).url, r.pos)
+            }
+        }
+    }
     // Reminders while the app is open: card with "Switch" (instead of a notification)
     var remindNow by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {

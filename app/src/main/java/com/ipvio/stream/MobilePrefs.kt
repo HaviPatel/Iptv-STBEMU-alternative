@@ -29,6 +29,13 @@ object MobilePrefs {
         landscape = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("landscape", true)
         if (!isMobile(a)) return
         a.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // T-091: sideways on a phone the whole screen is the picture; the status and navigation bars come back with a swipe
+        runCatching {
+            val ctl = androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView)
+            ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (landscape) ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     fun set(a: Activity, v: Boolean) {

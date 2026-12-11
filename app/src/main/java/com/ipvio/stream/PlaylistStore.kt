@@ -961,6 +961,8 @@ object PlaylistStore {
 
     /** Stalker portal: build the list via the portal's API (see [StalkerApi]). */
     private fun downloadStalker(c: Context, u: String, src: StalkerLogic.Source): Pair<File, Charset> {
+        // T-091: the phone of a pair copies the TV's lists; the device without the key does not contact the portal
+        if (!Handoff.mayDownloadList()) throw PlaylistError(Handoff.noDownloadText())
         val raw = rawFile(c, u)
         val info = infoFile(c, u)
         val part = partFile(c, u)
@@ -1810,8 +1812,14 @@ object PlaylistStore {
         if (askNext && ask) forceAsk = true
         var usedCache = false
         if (rawChannels.isEmpty()) {
-            val r = withContext(Dispatchers.IO) { fromLocal(c, u, allowGz = skipNetworkWhenCached, ask = ask) }
+            // T-091: the phone of a pair always reads its list from the copy (it never downloads it from the portal)
+            val r = withContext(Dispatchers.IO) { fromLocal(c, u, allowGz = skipNetworkWhenCached || Handoff.copiedList(u), ask = ask) }
             usedCache = r == Local.OK
+        }
+        // T-091: no silent refresh of a Stalker list on the phone of a pair, or on the TV while the phone holds the key
+        if (usedCache && StalkerLogic.isSource(u) && Handoff.paired && (Handoff.copiedList(u) || !Handoff.holdsKey)) {
+            if (save) finishSave(c, u)
+            return true
         }
         // Take further simultaneously shown playlists straight from the cache (fast start)
         if (usedCache) withContext(Dispatchers.IO) { runCatching { loadExtras(c, network = false) }.onFailure { if (it is CancellationException) throw it } }

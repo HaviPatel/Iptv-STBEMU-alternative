@@ -65,6 +65,8 @@ object StalkerApi {
      * and tries once more – portals that limit requests otherwise lock the box out for a while. null = no connection.
      */
     private fun call(src: StalkerLogic.Source, url: String, token: String?): Pair<Int, String>? {
+        // T-091: the paired device without the key sends nothing to the portal
+        if (!Handoff.mayUsePortal()) return null
         for (round in 0 until 2) {
             val res = try {
                 client.newCall(req(src, url, token)).execute().use { r ->
@@ -79,6 +81,9 @@ object StalkerApi {
         }
         return null
     }
+
+    /** T-091: this device handed the login to the other one; the next request after getting it back logs in fresh. */
+    fun forgetSessions() { synchronized(sessions) { sessions.clear() } }
 
     /** The portal no longer accepts the session (token taken over by another box, expired or locked). */
     private fun authFailed(body: String) = body.contains("Authorization failed", ignoreCase = true)
@@ -95,6 +100,7 @@ object StalkerApi {
 
     /** Log in: find the API, get the token, fetch the profile (some portals only unlock with it). */
     private fun login(src: StalkerLogic.Source, force: Boolean = false): Session {
+        if (!Handoff.mayUsePortal()) throw PlaylistError(Handoff.lockedText())
         synchronized(sessions) {
             val s = sessions[src.key]
             if (!force && s != null && System.currentTimeMillis() - s.at < SESSION_MS) return s

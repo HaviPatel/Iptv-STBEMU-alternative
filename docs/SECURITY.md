@@ -77,3 +77,14 @@ Task status is tracked in `docs/REFACTORING-PROGRESS.md` and `docs/tasks/WORK_ST
 ## VPN and DNS (T-049e, T-049f)
 - VPN: the WireGuard configuration (it contains a private key) is stored encrypted with the Android key store in `ipvio_vpn` and is refused when no key store exists. It is not part of the backup and never shown or logged. No kill switch: if the tunnel drops, traffic continues unprotected (open item). The tunnel library is `com.wireguard.android:tunnel`.
 - Own DNS: plain DNS over UDP sends the names of the visited hosts unencrypted to the chosen server; the https form (DNS over HTTPS) encrypts them. If the server does not answer, the device DNS is used (so the setting cannot lock the app out, but it also does not guarantee the DNS is used). The setting covers the app's OkHttp traffic, not the video stream.
+
+## Phone and TV handoff (T-091)
+
+- Pairing: the TV's QR code holds only its local address, a port and a 16-byte one-time secret (5 minutes, used once). The phone proves it knows the secret (HMAC-SHA256); the TV answers with the login, a new 32-byte shared key and the list file names, encrypted with AES-GCM under a key derived from the secret.
+- After pairing every message between the devices is signed with the shared key (HMAC-SHA256), carries a time (fresh within a short window) and a one-time number (replays are refused), and the answer is signed too. Only private network addresses are accepted, bodies are capped at 16 KB.
+- The shared key and the portal address are stored with `Secrets` (Android keystore); on devices without a keystore `Secrets` falls back to plaintext (existing open item, section 3).
+- List files are served only by name pattern of the shared list and checked by SHA-256 and size after the copy.
+- The handoff server (ports 8790 to 8795) is plain HTTP on the home network like the phone remote; message content that matters is signed or encrypted.
+- The user agent copied from the TV is accepted only as plain printable text of 8 to 240 characters.
+- Not reviewed by a third party; not device tested.
+
