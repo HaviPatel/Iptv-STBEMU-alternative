@@ -343,7 +343,8 @@ private fun AppContent() {
 
     fun start(item: Item, title: String, url: String, startMs: Long = 0L) {
         if (DemoMode.active) return   // sample entries have no stream address
-        History.add(ctx, item.id)
+        // B-052: keep a copy of the title as it is in the list (for a series the short form that loads its episodes later)
+        History.add(ctx, item.id, if (item.kind == Kind.LIVE) null else all.firstOrNull { it.id == item.id } ?: item.takeIf { it.episodes.size <= HistoryItemsLogic.MAX_EPISODES })
         val sm = SE_RE.find(title)
         val season = sm?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val ep = sm?.groupValues?.get(2)?.toIntOrNull() ?: 0
@@ -463,6 +464,22 @@ private fun AppContent() {
             }
             delay(15_000)
         }
+    }
+
+    // B-051: a Stalker list saved before the app kept the provider's added dates has none: download it again once, so
+    // "Recently added", the date entries of the Sort menu and "Added …" work without pressing Refresh lists
+    LaunchedEffect(all.isNotEmpty()) {
+        if (all.isEmpty()) return@LaunchedEffect
+        val u = PlaylistStore.shownUrl ?: return@LaunchedEffect
+        if (StalkerLogic.parse(u) == null) return@LaunchedEffect
+        val sp = ctx.getSharedPreferences("ipvio_added_dates", android.content.Context.MODE_PRIVATE)
+        if (sp.getBoolean("refreshed", false)) return@LaunchedEffect
+        val noDates = withContext(Dispatchers.Default) { all.any { it.kind != Kind.LIVE } && all.none { it.kind != Kind.LIVE && it.added > 0L } }
+        if (!noDates) { sp.edit().putBoolean("refreshed", true).apply(); return@LaunchedEffect }
+        delay(5000)
+        if (playing != null || ListRefresh.running) return@LaunchedEffect
+        sp.edit().putBoolean("refreshed", true).apply()
+        ListRefresh.start(ctx)
     }
 
     // Settings "Play last channel / last movie or series at start" (once per app start).

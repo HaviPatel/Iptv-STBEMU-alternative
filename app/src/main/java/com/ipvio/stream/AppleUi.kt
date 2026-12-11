@@ -301,6 +301,7 @@ private fun ApMetaLine(item: Item, m: Meta?) {
         val seasons = item.episodes.map { it.season }.distinct().size
         parts.add(if (seasons == 1) "1 season" else "$seasons seasons")
     }
+    AddedDates.text(item)?.let { parts.add(it) }   // B-051: when the provider added it
     Row(horizontalArrangement = Arrangement.spacedBy(ax(14)), verticalAlignment = Alignment.CenterVertically) {
         Text(raw = true, text = parts.joinToString("  ·  "), color = Color.White.copy(alpha = .8f), fontSize = axs(22), maxLines = 1)
         qualityOf(item)?.takeIf { it.isNotBlank() }?.let { q ->

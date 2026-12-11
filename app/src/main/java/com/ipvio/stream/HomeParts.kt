@@ -133,6 +133,7 @@ fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false) {
     if (item.kind == Kind.SERIES) parts.add(seriesCountText(item) to false)
     else m?.runtime?.takeIf { it > 0 }?.let { parts.add((if (it >= 60) "${it / 60}h ${it % 60}min" else "$it min") to true) }
     m?.age?.let { parts.add(it to true) }
+    AddedDates.text(item)?.let { parts.add(it to true) }   // B-051
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
         parts.forEachIndexed { i, (p, raw) ->
             if (i > 0) {
@@ -806,6 +807,8 @@ private fun PreviewInfo(item: Item, base: Meta, load: Boolean, modifier: Modifie
             if (item.kind == Kind.SERIES) Text(seriesCountText(item), color = soft, fontSize = spx(19), maxLines = 1)
             else m.runtime?.takeIf { it > 0 }?.let { Text(raw = true, text = if (it >= 60) "${it / 60}h ${it % 60}min" else "$it min", color = soft, fontSize = spx(19)) }
             (item.quality ?: QualityStore.get(item.id))?.let { q -> PreviewQualityBadge(q) }
+            // B-051: when the provider added it (only with a real date from the provider)
+            AddedDates.text(item)?.let { Text(raw = true, text = it, color = soft, fontSize = spx(19), maxLines = 1) }
         }
         m.genres.take(3).takeIf { it.isNotEmpty() }?.let { Text(raw = true, text = it.joinToString(" · "), color = Tok.TextLow, fontSize = spx(17), maxLines = 1) }
         m.overview?.let { Text(raw = true, text = it, color = Tok.TextMid, fontSize = spx(18), lineHeight = spx(25), maxLines = 3, overflow = TextOverflow.Ellipsis) }

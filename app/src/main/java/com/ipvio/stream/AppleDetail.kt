@@ -192,6 +192,7 @@ private fun ApFacts(item: Item, m: Meta?) {
     (m?.year?.take(4) ?: item.year?.toString())?.let { parts.add(it) }
     m?.runtime?.takeIf { it > 0 }?.let { parts.add(if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min") }
     m?.age?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+    AddedDates.text(item)?.let { parts.add(it) }   // B-051: when the provider added it
     Row(horizontalArrangement = Arrangement.spacedBy(ax(14)), verticalAlignment = Alignment.CenterVertically) {
         if (parts.isNotEmpty()) Text(raw = true, text = parts.joinToString("  ·  "), color = Color.White.copy(alpha = .8f), fontSize = axs(22), maxLines = 1)
         qualityOf(item)?.takeIf { it.isNotBlank() }?.let { q ->
