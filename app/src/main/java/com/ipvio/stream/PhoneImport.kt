@@ -27,8 +27,11 @@ object PhoneImportLogic {
         body.split('&').filter { it.contains('=') }.associate {
             val k = it.substringBefore('=')
             val v = it.substringAfter('=')
-            URLDecoder.decode(k, "UTF-8") to URLDecoder.decode(v, "UTF-8")
+            // A stray "%" in a typed password must not drop the whole form: keep that value as typed
+            dec(k) to dec(v)
         }
+
+    private fun dec(s: String): String = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
 
     /** Validates input; null = invalid. */
     fun toInput(f: Map<String, String>): PhoneInput? {
@@ -316,7 +319,7 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         val lines = text.split("\r\n")
         val first = lines.firstOrNull()?.split(' ') ?: return null
         if (first.size < 2) return null
-        val len = lines.firstOrNull { it.startsWith("Content-Length:", true) }?.substringAfter(':')?.trim()?.toLongOrNull() ?: 0L
+        val len = lines.firstOrNull { it.startsWith("Content-Length:", true) }?.substringAfter(':')?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: 0L
         val lang = lines.firstOrNull { it.startsWith("Accept-Language:", true) }?.substringAfter(':')?.trim().orEmpty()
         val target = first[1]
         val q = if (target.contains('?')) runCatching { PhoneImportLogic.parseForm(target.substringAfter('?')) }.getOrDefault(emptyMap()) else emptyMap()
@@ -367,7 +370,7 @@ class PhoneImport(private val onReceive: (PhoneInput) -> Unit) {
         return out
     }
 
-    private fun codeOk(given: String?): Int = when {
+    @Synchronized private fun codeOk(given: String?): Int = when {
         fails.get() >= 5 && System.currentTimeMillis() - lockedAt < 60_000 -> 429
         given.orEmpty().trim() != code -> {
             // thread-safe counter; the lock ends after one minute without new attempts

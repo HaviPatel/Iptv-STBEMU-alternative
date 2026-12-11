@@ -52,9 +52,11 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
     var failed by remember { mutableStateOf(false) }
     // Hint for the user: why it failed and what to try (shown below the message)
     var tip by remember { mutableStateOf("") }
-    // One automatic second try: a provider often needs a moment before it accepts the extra connection
+    // One automatic second try per channel: a provider often needs a moment before it accepts the extra connection
     var retries by remember { mutableIntStateOf(0) }
     var retryTick by remember { mutableIntStateOf(0) }
+    // Channel of the last open: a new channel starts with its own automatic try (retryTick alone stays above 0)
+    var openedUrl by remember { mutableStateOf<String?>(null) }
     // small = tile of the multi view: lowest load (small picture, small buffer), because up to four players run at once
     val p = remember {
         runCatching {
@@ -83,6 +85,19 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
     }
     // Stop first: the second picture's sound ends at once when it leaves (T-051)
     DisposableEffect(Unit) { onDispose { runCatching { p?.stop() }; runCatching { p?.release() } } }
+    // App in the background (Home key): the second picture stops streaming and playing too, like the main player
+    val lifecycle = remember(ctx) { findActivity(ctx)?.lifecycle }
+    DisposableEffect(lifecycle, p) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            when (ev) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> runCatching { p?.pause() }
+                androidx.lifecycle.Lifecycle.Event.ON_START -> runCatching { p?.play() }
+                else -> {}
+            }
+        }
+        lifecycle?.addObserver(obs)
+        onDispose { lifecycle?.removeObserver(obs) }
+    }
     // Limit resolution: SD is enough in the small window, split at most 720p
     // Multi view (small): the tile with sound gets a bit more, the muted one stays light (less load, less lag)
     // grid (T-053, four tiles): every tile stays light; the tile with sound may be a little larger
@@ -99,8 +114,10 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
     }
     LaunchedEffect(item.url, retryTick) {
         // Staggered start (T-053): the tiles of a grid do not all open their connections at the same moment
-        if (startDelayMs > 0 && retryTick == 0) kotlinx.coroutines.delay(startDelayMs)
-        if (retryTick > 0) kotlinx.coroutines.delay(1_500) else { retries = 0; tip = "" }
+        val fresh = openedUrl != item.url
+        openedUrl = item.url
+        if (startDelayMs > 0 && fresh) kotlinx.coroutines.delay(startDelayMs)
+        if (!fresh) kotlinx.coroutines.delay(1_500) else { retries = 0; tip = "" }
         failed = false
         // Stalker portal: fetch the real address from the portal only now
         val playUrl = runCatching { if (StalkerLogic.isItem(item.url)) StalkerApi.resolve(ctx, item.url) else item.url }.getOrNull()

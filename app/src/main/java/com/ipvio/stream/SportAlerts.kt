@@ -135,6 +135,8 @@ object SportAlerts {
         val soonDone = HashSet<String>()
         coroutineScope {
             while (true) {
+                // One failed pass (a bad answer, a list changed meanwhile) must not end the alerts for the rest of the session
+                try {
                 if ((enabled || miniOn) && (SportFavs.keys.isNotEmpty() || pinned.isNotEmpty())) {
                     val ymd = SportData.ymd(0, General.zone())
                     val favOn = SportFavs.keys.isNotEmpty()
@@ -167,6 +169,7 @@ object SportAlerts {
                         }
                     }
                 } else { last.clear(); live = emptyList() }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
                 delay(if (live.isNotEmpty()) 30_000L else 60_000L)
             }
         }

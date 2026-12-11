@@ -235,7 +235,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
             val req = if (target == 0) firstChan else lastChan
             // The target row is composed after the scroll; retry briefly until its focus requester is attached
             repeat(20) {
-                if (runCatching { req.requestFocus() }.isSuccess) return@launch
+                if (runCatching { req.requestFocus() }.getOrDefault(false)) return@launch
                 kotlinx.coroutines.delay(30)
             }
         }
@@ -345,7 +345,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     val req = if (target == 0) firstCat else lastCat
                     // The target row is composed after the scroll; retry briefly until its focus requester is attached
                     repeat(20) {
-                        if (runCatching { req.requestFocus() }.isSuccess) return@launch
+                        if (runCatching { req.requestFocus() }.getOrDefault(false)) return@launch
                         kotlinx.coroutines.delay(30)
                     }
                 }

@@ -90,7 +90,7 @@ internal fun TvHome(
     val drop by animateFloatAsState(if (row == -1) 520f else 0f, tween(320), label = "tvdock")
     LaunchedEffect(Unit) {
         if (LastFocus.pending != null) return@LaunchedEffect
-        repeat(12) { delay(80); if (runCatching { firstTile.requestFocus() }.isSuccess) return@LaunchedEffect }
+        repeat(12) { delay(80); if (runCatching { firstTile.requestFocus() }.getOrDefault(false)) return@LaunchedEffect }
     }
     // Back: from anywhere to the first tile, from there out of the app (with the usual "press again" when that is on)
     BackHandler(enabled = backEnabled) {
@@ -251,7 +251,7 @@ private fun TvCardShelf(
         }
         if (list.isEmpty()) Text(raw = true, text = "Nothing here yet", color = Color(0x99FFFFFF), fontSize = axs(24), modifier = Modifier.padding(start = ax(106), top = ax(214)))
         LazyRow(Modifier.padding(top = ax(200)), contentPadding = PaddingValues(horizontal = ax(106), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(40))) {
-            items(list.take(12), key = { it.id }) { i -> TvShelfCard(i, wide, live, progressOf(i), subOf(i), onFocus) { onClick(i) } }
+            items(list.distinctBy { it.id }.take(12), key = { it.id }) { i -> TvShelfCard(i, wide, live, progressOf(i), subOf(i), onFocus) { onClick(i) } }
         }
     }
 }

@@ -225,14 +225,14 @@ object LiveTimeshift {
         return (t.nowMs() - posMs(player)).coerceAtLeast(0)
     }
 
-    /** How far back the buffer reaches (ms). */
-    fun spanMs(): Long { val t = tap ?: return 0; return (t.nowMs() - t.oldestMs()).coerceAtLeast(0) }
-
     /** Jump by [deltaMs] (negative = back). Not beyond the live picture, not before the buffer. */
     fun seekBy(player: ExoPlayer, deltaMs: Long) {
         val t = tap ?: return
         val now = t.nowMs()
-        val target = (posMs(player) + deltaMs).coerceIn(t.oldestMs(), now - 1500)
+        // Right after zapping the buffer is shorter than 1.5 s: the range would be empty (coerceIn throws); nothing to seek yet
+        val hi = now - 1500
+        if (hi <= t.oldestMs()) return
+        val target = (posMs(player) + deltaMs).coerceIn(t.oldestMs(), hi)
         if (now - target < 3000) { goLive(player); return }
         val wasPlaying = player.playWhenReady
         openAt(player, t, t.index.byteAt(target))

@@ -220,7 +220,14 @@ object LiveTaps {
         val root = File(c.cacheDir, "livetap")
         // Leftovers after a crash: only once per app start. Deleting on every open (when no buffer was left) blocked the UI
         // thread for large folders when zapping fast (T-054); closed buffers delete their own folder in the background.
-        if (!leftoversCleared) { leftoversCleared = true; runCatching { root.deleteRecursively() } }
+        if (!leftoversCleared) {
+            leftoversCleared = true
+            // Moved aside first (instant), then deleted off the UI thread, so the first channel starts without waiting
+            val old = File(c.cacheDir, "livetap-old-" + System.currentTimeMillis())
+            if (root.exists() && runCatching { root.renameTo(old) }.getOrDefault(false)) Thread { runCatching { old.deleteRecursively() } }.start()
+            else runCatching { root.deleteRecursively() }
+            c.cacheDir.listFiles { f -> f.name.startsWith("livetap-old-") && f != old }?.forEach { f -> Thread { runCatching { f.deleteRecursively() } }.start() }
+        }
         root.mkdirs()
         val budget = TapLogic.budget(LiveSettings.bufferMb, root.usableSpace)
         if (budget <= 0) return null

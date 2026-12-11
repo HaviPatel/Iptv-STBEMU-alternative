@@ -286,7 +286,7 @@ fun RowTitle(
                         else if (firstCard != null && ev.key == Key.DirectionDown) {
                             // The row is shifted under the highlight while paging: then the first card is not composed and the
                             // focus request fails. This used to leave you stuck on "Show all" ("Down" had no effect).
-                            if (runCatching { firstCard.requestFocus() }.isFailure) scope.launch {
+                            if (!runCatching { firstCard.requestFocus() }.getOrDefault(false)) scope.launch {
                                 rowState?.scrollToItem(0)
                                 repeat(3) { withFrameNanos { } }
                                 runCatching { firstCard.requestFocus() }

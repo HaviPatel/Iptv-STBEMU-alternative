@@ -417,9 +417,9 @@ fun SearchScreen(
                     onVoice = if (canVoice) ({ runCatching { voice.launch(VoiceSearch.intent()) }.onFailure { canVoice = false } }) else null,
                     firstKey = ContentFocus.req,
                     onFocusChange = { fieldFocused = it },
-                    onRight = { runCatching { tilesFirst.requestFocus() }.isSuccess },
+                    onRight = { runCatching { tilesFirst.requestFocus() }.getOrDefault(false) },
                     // T-079: Up from the number row: first suggestion if any are shown, else the first recent search
-                    onUp = { runCatching { firstSugg.requestFocus() }.isSuccess || runCatching { firstHistory.requestFocus() }.isSuccess }
+                    onUp = { runCatching { firstSugg.requestFocus() }.getOrDefault(false) || runCatching { firstHistory.requestFocus() }.getOrDefault(false) }
                 )
                 }
             }
@@ -439,8 +439,8 @@ fun SearchScreen(
                     Modifier.fillMaxWidth().padding(start = sk(64), end = sk(64), top = sk(36)).onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) false
                         else when (e.key) {
-                            Key.DirectionUp -> runCatching { heroFirst.requestFocus() }.isSuccess
-                            Key.DirectionDown -> runCatching { (if (selectedEmpty && fl != 0) noHitsBtn else firstRes).requestFocus() }.isSuccess
+                            Key.DirectionUp -> runCatching { heroFirst.requestFocus() }.getOrDefault(false)
+                            Key.DirectionDown -> runCatching { (if (selectedEmpty && fl != 0) noHitsBtn else firstRes).requestFocus() }.getOrDefault(false)
                             else -> false
                         }
                     },
@@ -692,7 +692,7 @@ private fun SearchRowHeader(title: String, count: Int, headerReq: FocusRequester
             if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionDown) {
                 // First card not in view (row shifted sideways) or not yet composed: first to the start, then highlight.
                 // Before, the focus got stuck here because the failure was swallowed.
-                if (runCatching { firstCard.requestFocus() }.isFailure) sc.launch {
+                if (!runCatching { firstCard.requestFocus() }.getOrDefault(false)) sc.launch {
                     rowState.scrollToItem(0)
                     repeat(3) { withFrameNanos { } }
                     runCatching { firstCard.requestFocus() }
@@ -723,7 +723,7 @@ private fun SearchRow(
         Box(
             Modifier.onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && e.nativeKeyEvent.repeatCount == 0) {
-                    runCatching { headerReq.requestFocus() }.isSuccess
+                    runCatching { headerReq.requestFocus() }.getOrDefault(false)
                 } else false
             }
         ) {
@@ -762,7 +762,7 @@ private fun HitRow(
         Box(
             Modifier.onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && e.nativeKeyEvent.repeatCount == 0) {
-                    runCatching { headerReq.requestFocus() }.isSuccess
+                    runCatching { headerReq.requestFocus() }.getOrDefault(false)
                 } else false
             }
         ) {

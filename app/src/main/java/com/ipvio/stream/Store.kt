@@ -573,9 +573,12 @@ object WatchStore {
         try {
             val a = JSONArray(s)
             for (i in 0 until a.length()) {
-                val o = a.getJSONObject(i)
-                out.add(Entry(o.getString("i"), o.getString("t"), o.getString("u"), o.getLong("p"), o.getLong("d"), o.getLong("ts"),
-                    o.optInt("s"), o.optInt("e"), o.optBoolean("n")))
+                // One broken entry skips only itself, not every resume point after it
+                val o = a.optJSONObject(i) ?: continue
+                runCatching {
+                    Entry(o.getString("i"), o.getString("t"), o.getString("u"), o.getLong("p"), o.getLong("d"), o.getLong("ts"),
+                        o.optInt("s"), o.optInt("e"), o.optBoolean("n"))
+                }.onSuccess { out.add(it) }
             }
         } catch (e: Exception) {
         }

@@ -439,7 +439,7 @@ fun RecentChannelsRow(liveAll: List<Item>, curId: String, onLabel: (String) -> U
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Zuletzt gesehen", color = Muted, fontSize = 13.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(recent, key = { it.id }) { ch -> RecentChannelChip(ch, onLabel) { onPick(ch) } }
+            items(recent.distinctBy { it.id }, key = { it.id }) { ch -> RecentChannelChip(ch, onLabel) { onPick(ch) } }
         }
     }
 }

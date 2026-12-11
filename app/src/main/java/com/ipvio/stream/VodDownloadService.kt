@@ -13,7 +13,11 @@ import androidx.media3.exoplayer.scheduler.Scheduler
 class VodDownloadService : DownloadService(
     FOREGROUND_ID, FOREGROUND_UPDATE_MS, CHANNEL_ID, R.string.vod_download_channel, R.string.vod_download_channel
 ) {
-    override fun getDownloadManager(): DownloadManager = DownloadStore.manager(this)
+    override fun getDownloadManager(): DownloadManager {
+        // T-091: the service can start without the app screen; the login gate must know whether this device is paired
+        runCatching { Handoff.init(this) }
+        return DownloadStore.manager(this)
+    }
 
     /** No automatic restart by the system: downloads are started and stopped by the user. */
     override fun getScheduler(): Scheduler? = null

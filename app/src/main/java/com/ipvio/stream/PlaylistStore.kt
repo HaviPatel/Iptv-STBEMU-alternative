@@ -975,7 +975,12 @@ object PlaylistStore {
         var allCats: List<StalkerLogic.CatRef> = emptyList()
         try {
             OutputStreamWriter(BufferedOutputStream(counter, 1 shl 16), Charsets.UTF_8).use { w ->
-                StalkerApi.write(src, w, { phase = it }, { if (cancelled()) throw CancellationException("abgebrochen") }, { more = it }) { allCats = it }
+                StalkerApi.write(src, w, { phase = it }, {
+                    if (cancelled()) throw CancellationException("abgebrochen")
+                    // T-091: the key moved to the other device during the download: stop, so a cut-down list never
+                    // replaces the full one (every later portal request would be refused)
+                    if (!Handoff.mayDownloadList()) throw PlaylistError(Handoff.noDownloadText())
+                }, { more = it }) { allCats = it }
             }
         } catch (e: Throwable) {
             part.delete()
@@ -1855,7 +1860,6 @@ object PlaylistStore {
                 if (sig(list) != before || !usedCache || b.hidden != shownHidden) show(c, u, list, urls, order, parsed.counts, parsed.bytes, b.hidden)
                 else { primaryEpg = urls; primaryOrder = order; langCounts = parsed.counts; langBytes = parsed.bytes; restartCatchup(c) }
                 reportLoad(u, parsed, b.hidden)
-                StalkerApi.probeEpg(u)   // T-083: diagnostics only (no-op for other playlists)
                 // Renew further shown playlists from the server as well
                 loadExtras(c, network = true)
                 if (save) finishSave(c, u)

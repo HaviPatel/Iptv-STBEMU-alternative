@@ -206,7 +206,8 @@ object LoadLogic {
         val m = Regex("""^(https?://[^/?#]+)/get\.php\?(.*)$""").find(url.trim()) ?: return null
         val q = m.groupValues[2].split('&').mapNotNull { p ->
             val i = p.indexOf('=')
-            if (i <= 0) null else p.substring(0, i) to URLDecoder.decode(p.substring(i + 1), "UTF-8")
+            // A stray "%" in a password is not valid URL encoding: keep the text as it is instead of failing
+            if (i <= 0) null else p.substring(0, i) to p.substring(i + 1).let { v -> runCatching { URLDecoder.decode(v, "UTF-8") }.getOrDefault(v) }
         }.toMap()
         val user = q["username"] ?: return null
         val pass = q["password"] ?: return null

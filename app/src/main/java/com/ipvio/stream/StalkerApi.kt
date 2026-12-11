@@ -66,15 +66,20 @@ object StalkerApi {
      */
     private fun call(src: StalkerLogic.Source, url: String, token: String?): Pair<Int, String>? {
         // T-091: the paired device without the key sends nothing to the portal
-        if (!Handoff.mayUsePortal()) return null
         for (round in 0 until 2) {
+            // Checked before every try: the key can move while the first try waits for a 429 pause
+            if (!Handoff.mayUsePortal()) return null
+            val c = client.newCall(req(src, url, token))
+            running.add(c)
             val res = try {
-                client.newCall(req(src, url, token)).execute().use { r ->
+                c.execute().use { r ->
                     val wait = if (r.code == 429) (r.header("Retry-After")?.trim()?.toLongOrNull() ?: 2L).coerceIn(1L, 6L) else 0L
                     Triple(r.code, r.body?.string().orEmpty(), wait)
                 }
             } catch (e: Exception) {
                 return null
+            } finally {
+                running.remove(c)
             }
             if (res.first == 429 && round == 0) { Thread.sleep(res.third * 1000); continue }
             return res.first to res.second
@@ -82,8 +87,20 @@ object StalkerApi {
         return null
     }
 
-    /** T-091: this device handed the login to the other one; the next request after getting it back logs in fresh. */
-    fun forgetSessions() { synchronized(sessions) { sessions.clear() } }
+    /** Portal requests on their way (cancelled when this device hands the login over). */
+    private val running: MutableSet<okhttp3.Call> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * T-091: this device handed the login to the other one: requests still on their way are cancelled, and the next request
+     * after getting the login back logs in fresh.
+     */
+    fun forgetSessions() {
+        running.toList().forEach { runCatching { it.cancel() } }
+        synchronized(sessions) { sessions.clear() }
+    }
+
+    /** One login at a time per portal: parallel handshakes would each cancel the token of the one before. */
+    private val loginLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     /** The portal no longer accepts the session (token taken over by another box, expired or locked). */
     private fun authFailed(body: String) = body.contains("Authorization failed", ignoreCase = true)
@@ -105,6 +122,18 @@ object StalkerApi {
             val s = sessions[src.key]
             if (!force && s != null && System.currentTimeMillis() - s.at < SESSION_MS) return s
         }
+        val started = System.currentTimeMillis()
+        synchronized(loginLocks.getOrPut(src.key) { Any() }) {
+            // Another thread logged in while this one waited: use its session (a forced login only when it is older than our start)
+            synchronized(sessions) {
+                val s = sessions[src.key]
+                if (s != null && System.currentTimeMillis() - s.at < SESSION_MS && (!force || s.at >= started)) return s
+            }
+            return handshake(src)
+        }
+    }
+
+    private fun handshake(src: StalkerLogic.Source): Session {
         var seen = ""
         val known = synchronized(sessions) { knownEndpoint[src.key] }
         val eps = StalkerLogic.endpoints(src.portal).let { l -> if (known != null) listOf(known) + (l - known) else l }
@@ -122,6 +151,8 @@ object StalkerApi {
             val token = hs?.optString("token")?.takeIf { it.isNotBlank() } ?: continue
             js(src, StalkerLogic.api(ep, "stb", "get_profile", StalkerLogic.profileExtra(src)), token)
             val s = Session(src, ep, token, System.currentTimeMillis())
+            // The key moved during the login: do not keep a session the other device now owns
+            if (!Handoff.mayUsePortal()) throw PlaylistError(Handoff.lockedText())
             synchronized(sessions) { sessions[src.key] = s; knownEndpoint[src.key] = ep }
             return s
         }
@@ -288,6 +319,8 @@ object StalkerApi {
                 val s = runCatching { login(src, force = attempt > 0) }.getOrNull() ?: break
                 o = js(src, StalkerLogic.api(s.endpoint, type, "get_ordered_list", "$extra&p=$page"), s.token) as? JSONObject
                 if (o != null) break
+                // A new login helps only when the portal rejected the session (a timeout or 5xx would just add requests)
+                if (note != "Authorization failed") break
             }
             if (o == null) return Paged(false, total, page - 1, true)
             val a = o.optJSONArray("data") ?: return Paged(true, total, page - 1, false)
@@ -376,7 +409,8 @@ object StalkerApi {
         val k = s.src.key.toString() + "|" + type
         synchronized(searchCatNames) { searchCatNames[k] }?.let { return it }
         val m = categories(s, type, "get_categories")
-        synchronized(searchCatNames) { searchCatNames[k] = m }
+        // A failed request is not kept: series search would be skipped for the rest of the session
+        if (m.isNotEmpty()) synchronized(searchCatNames) { searchCatNames[k] = m }
         return m
     }
 
@@ -412,37 +446,6 @@ object StalkerApi {
             }
         }
         return sb.toString()
-    }
-
-    private val probed = HashSet<Int>()
-    private val probeScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
-
-    /**
-     * T-083, diagnostics only: asks the portal once per session for its programme guide (type itv, action get_epg_info)
-     * and writes the shape of the answer to Settings > Diagnostics > Log. Nothing is shown from it yet: the guide is only
-     * used after its answer has been checked on a real portal.
-     */
-    fun probeEpg(url: String) {
-        val src = StalkerLogic.parse(url) ?: return
-        synchronized(probed) { if (!probed.add(src.key)) return }
-        probeScope.launch {
-            val line = try {
-                val s = login(src)
-                val raw = js(src, StalkerLogic.api(s.endpoint, "itv", "get_epg_info", "&period=3"), s.token)
-                describeAnswer(raw) ?: "no usable answer ($note)"
-            } catch (e: Exception) {
-                "failed: " + (e.message ?: e.javaClass.simpleName)
-            }
-            Diag.note("Stalker EPG probe: $line")
-        }
-    }
-
-    /** Short description of an answer: type, size and the first part of the content (no address, no login). */
-    private fun describeAnswer(raw: Any?): String? = when (raw) {
-        null -> null
-        is JSONObject -> "object with ${raw.length()} keys, sample: " + raw.toString().take(240)
-        is org.json.JSONArray -> "array with ${raw.length()} entries, sample: " + raw.toString().take(240)
-        else -> "other: " + raw.toString().take(120)
     }
 
     private fun sourceOf(key: Int): StalkerLogic.Source? =
@@ -533,8 +536,10 @@ object StalkerApi {
             // 1. The command from the list (not for movies that are known to need their file)
             if (item.cmd != null) {
                 ask(s, item.cmd, item.series, "$n")?.let { lastDetail = ""; return@withContext it }
-                if (live) continue
+                // The portal cannot give an address right now (request limit, stream limit, no answer): a new login
+                // would only add requests to a portal that is already limiting them, also for channels
                 if (stopped) break
+                if (live) continue
                 if (rejected) continue
             }
             // 2. Movie/episode with its own files (Ministra video club, "nothing_to_play" above): ask for its first file

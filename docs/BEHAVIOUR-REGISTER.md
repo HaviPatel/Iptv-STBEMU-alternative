@@ -203,11 +203,10 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 - Expected: the edit window of a Stalker playlist shows portal address, MAC address, serial number and device IDs (no raw address). Invalid values show "Portal address or MAC address is not valid." and nothing changes.
 - Expected: the playlist lines (cache, parsed, stored list, load failed) appear in Settings > Diagnostics > Log.
-- Expected: after a Stalker playlist has loaded, the log has one line "Stalker EPG probe: …" with the shape of the portal's programme answer. The guide is not shown yet (diagnostics only).
+- Changed by B-056: the "Stalker EPG probe" log line is gone; it cost one extra portal request after every list load and was diagnostics only.
 - Marker: `if (stalker == null) Field(address, { address = it; addressErr = null }, "Adresse der Playlist")` in `app/src/main/java/com/ipvio/stream/PlaylistEditDialog.kt`
 - Marker: `Diag.note("$step: $msg")` in `app/src/main/java/com/ipvio/stream/PlaylistDiag.kt`
-- Marker: `StalkerApi.probeEpg(u)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
-- Test steps: Settings > Playlists > Edit on a Stalker playlist: the four fields are there; change nothing and press Apply. Open Settings > Diagnostics > Log after a start: "parsed", "cache" or "stored list" lines are there, and after a Stalker load one "Stalker EPG probe" line.
+- Test steps: Settings > Playlists > Edit on a Stalker playlist: the four fields are there; change nothing and press Apply. Open Settings > Diagnostics > Log after a start: "parsed", "cache" or "stored list" lines are there,.
 - Status: not device tested.
 
 ### B-024 Downloads: storage place can be chosen (internal storage or SD card / USB stick); moving them restarts the app (T-084)
@@ -448,3 +447,14 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: while the phone plays, turn off its Wi-Fi: the player closes and "Connect to your home Wi-Fi" shows; mobile data does not start playback. Refresh lists on the TV, then press "Watch on phone" and restart the phone app: the new titles show. Status bar and navigation bar are hidden; a swipe from the edge shows them.
 - Status: not device tested.
 
+### B-056 Full code review fixes: handoff, fewer portal requests, remote focus (QA review)
+
+- Expected: while the phone holds the key, the TV sends nothing to the provider: running downloads pause, recordings stop, list downloads wait, and portal requests already on the way are cancelled. Downloads go on by themselves when the TV gets the key back. A list download never starts on the device without the key.
+- Expected: two screens that need the portal at once share one sign-in instead of signing in twice; a failed page asks the portal to sign in again only when the portal said the sign-in expired.
+- Expected: the remote focus always lands somewhere after a page opens; if the first button is not ready, the next try or a fallback button gets it. Search results and rows never show the same title twice.
+- Expected: a list import that read nothing, or that ran before the playlist loaded, keeps the lists from the last import.
+- Marker: `fun pauseForHandoff(c: Context)` in `app/src/main/java/com/ipvio/stream/DownloadStore.kt`
+- Marker: `private val loginLocks` in `app/src/main/java/com/ipvio/stream/StalkerApi.kt`
+- Marker: `fun shouldReplace(rowsRead: Int, playlistSize: Int): Boolean` in `app/src/main/java/com/ipvio/stream/ListImport.kt`
+- Test steps: with a movie downloading on the TV, press "Watch on phone": the download pauses and the TV log shows no portal requests; press "Watch on TV": the download continues. Open a movie page and the search many times with the remote: the focus is always on a button. Import an empty file in Settings > Import lists: the earlier lists stay.
+- Status: not device tested.

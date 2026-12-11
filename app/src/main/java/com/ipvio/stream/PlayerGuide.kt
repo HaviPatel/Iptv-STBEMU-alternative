@@ -192,9 +192,9 @@ fun Guide(
         if (System.currentTimeMillis() >= GuideBack.mutedUntil) when {
             inBlock -> {
                 val r = rowReq
-                if (r == null || !runCatching { r.requestFocus() }.isSuccess) { if (!runCatching { catReq.requestFocus() }.isSuccess) onClose() }
+                if (r == null || !runCatching { r.requestFocus() }.getOrDefault(false)) { if (!runCatching { catReq.requestFocus() }.getOrDefault(false)) onClose() }
             }
-            !inCats -> if (!runCatching { catReq.requestFocus() }.isSuccess) onClose()
+            !inCats -> if (!runCatching { catReq.requestFocus() }.getOrDefault(false)) onClose()
             else -> onClose()
         }
     }
@@ -332,7 +332,7 @@ fun Guide(
                             val req = if (target == idx) focus else if (target == shown.lastIndex) wrapEndReq else wrapStartReq
                             // The target row is composed after the scroll; retry briefly until its focus requester is attached
                             repeat(20) {
-                                if (runCatching { req.requestFocus() }.isSuccess) return@launch
+                                if (runCatching { req.requestFocus() }.getOrDefault(false)) return@launch
                                 delay(30)
                             }
                         }
@@ -369,7 +369,7 @@ fun Guide(
                                 onRowHasFocus = { focusedIdx = i },
                                 onBlock = { inB, r -> inBlock = inB; inCats = false; rowReq = r; if (inB) rowFocus.value = null },
                                 // Left from the channel column: to the categories (before: close)
-                                onClose = { if (!runCatching { catReq.requestFocus() }.isSuccess) onClose() },
+                                onClose = { if (!runCatching { catReq.requestFocus() }.getOrDefault(false)) onClose() },
                                 onArchive = { e -> onArchive(ch, e) },
                                 onPick = { val p = onPickIn; if (p != null) p(ch, shown) else onPick(ch) }
                             )

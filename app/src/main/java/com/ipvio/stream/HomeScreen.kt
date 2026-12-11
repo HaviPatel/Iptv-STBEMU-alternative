@@ -515,7 +515,7 @@ fun HomeScreen(
             if (focusSoon(150) { runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false) }) return@LaunchedEffect
             repeat(9) {
                 delay(150)
-                if (runCatching { ContentFocus.req.requestFocus() }.isSuccess) return@LaunchedEffect
+                if (runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             }
         }
     }
@@ -558,7 +558,7 @@ fun HomeScreen(
             if (focusSoon(150) { runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false) }) return@LaunchedEffect
             repeat(9) {
                 delay(150)
-                if (runCatching { ContentFocus.req.requestFocus() }.isSuccess) return@LaunchedEffect
+                if (runCatching { ContentFocus.req.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             }
         }
     }
@@ -1090,7 +1090,11 @@ fun HomeScreen(
         }
         // tvOS home screen: the tiles are the menu, no bar on top. On the browse pages the glass tab bar fades out
         // once the page scrolls down and comes back when it gets the focus (prototype Browse)
-        val barGone = apple && tab in 0..2 && !inSidebar && states[tab].let { it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 40 }
+        // derivedStateOf: the scroll position is read here, so the page only recomposes when the bar really shows or hides
+        val scrolledDown by remember(tab) {
+            derivedStateOf { states.getOrNull(tab)?.let { it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > 40 } == true }
+        }
+        val barGone = apple && tab in 0..2 && !inSidebar && scrolledDown
         val barAlpha by animateFloatAsState(if (barGone) 0f else 1f, tween(260), label = "tvbar")
         if (!tvHome) Sidebar(
             tab,

@@ -12,6 +12,9 @@ object ListImportLogic {
 
     data class Row(val title: String, val year: Int?, val status: Status, val series: Boolean?)
 
+    /** True when an import may replace the stored lists: the file gave titles and the playlist is loaded to match them. */
+    fun shouldReplace(rowsRead: Int, playlistSize: Int): Boolean = rowsRead > 0 && playlistSize > 0
+
     /** Entry point: detects the format from the content (ZIP magic, leading '<' or '[' / '{', else CSV). */
     fun parse(fileName: String, bytes: ByteArray): List<Row> {
         val lname = fileName.lowercase()

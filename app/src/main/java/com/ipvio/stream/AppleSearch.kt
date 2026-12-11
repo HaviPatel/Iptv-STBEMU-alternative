@@ -85,7 +85,7 @@ internal fun AppleSearch(tab: Int, onOpen: (Item) -> Unit) {
         if (q.length < 2) { value = q to emptyList(); return@produceState }
         delay(250)
         value = q to withContext(Dispatchers.Default) {
-            idx.find(q).let { (m, s, l) -> PlaylistLogic.firstPerKey(m) { it.mk + "|" + it.lang } + s + l }.take(60)
+            idx.find(q).let { (m, s, l) -> PlaylistLogic.firstPerKey(m) { it.mk + "|" + it.lang } + s + l }.distinctBy { it.id }.take(60)
         }
     }
     var portalBusy by remember { mutableStateOf(false) }
@@ -139,7 +139,7 @@ internal fun AppleSearch(tab: Int, onOpen: (Item) -> Unit) {
                     if (popular.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(ax(16))) {
                         Text(raw = true, text = "Popular right now", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = ax(106)))
                         LazyRow(contentPadding = PaddingValues(horizontal = ax(106), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(36))) {
-                            items(popular, key = { it.id }) { x -> ApPosterCard(x) { open(x) } }
+                            items(popular.distinctBy { it.id }, key = { it.id }) { x -> ApPosterCard(x) { open(x) } }
                         }
                     }
                 } else {

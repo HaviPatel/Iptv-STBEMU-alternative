@@ -21,7 +21,8 @@ object Secrets {
     private const val ALIAS = "ipvio_secrets_v1"
     private const val PREFIX = "v1:"
 
-    private fun key(): SecretKey? = try {
+    // Synchronized: two first uses at once must not both create the key (the second would make the first one's data unreadable)
+    @Synchronized private fun key(): SecretKey? = try {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val existing = ks.getKey(ALIAS, null) as? SecretKey
         // #112: never create a new key over an alias that still exists, see SecretsLogic

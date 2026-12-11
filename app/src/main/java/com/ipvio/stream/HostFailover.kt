@@ -152,6 +152,8 @@ object HostFailover {
     object Interceptor : okhttp3.Interceptor {
         /** Answers that make the next server worth a try: login refused or address not found (#backup-server, 19 Nov). */
         private val FAILOVER_CODES = setOf(401, 403, 404)
+        /** Bytes of a refusal kept while the next server is tried (error pages are small). */
+        private const val REFUSAL_BODY_MAX = 256L * 1024L
 
         override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
             val req = chain.request()
@@ -169,7 +171,14 @@ object HostFailover {
                     // A backup is also tried when the address refuses the login or is not found (401/403/404)
                     if (resp.code >= 500 || resp.code in FAILOVER_CODES) {
                         markFailed(u)
-                        if (i < urls.lastIndex) { refusal?.close(); refusal = resp; continue }
+                        if (i < urls.lastIndex) {
+                            // Keep a copy of the answer and close the original: OkHttp refuses a new request on this
+                            // call while an earlier response is still open (IllegalStateException)
+                            refusal?.close()
+                            refusal = runCatching { resp.newBuilder().body(resp.peekBody(REFUSAL_BODY_MAX)).build() }.getOrNull()
+                            resp.close()
+                            continue
+                        }
                         refusal?.close()
                         return resp
                     }
@@ -178,7 +187,7 @@ object HostFailover {
                     refusal?.close()
                     return resp
                 } catch (e: IOException) {
-                    if (chain.call().isCanceled()) throw e
+                    if (chain.call().isCanceled()) { refusal?.close(); throw e }
                     markFailed(u)
                     last = e
                 }

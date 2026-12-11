@@ -94,7 +94,7 @@ fun ControlCenterPanel(all: List<Item>, onTab: (Int) -> Unit) {
     val first = remember { FocusRequester() }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(10_000); now = System.currentTimeMillis() } }
-    LaunchedEffect(Unit) { repeat(12) { delay(60); if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect } }
+    LaunchedEffect(Unit) { repeat(12) { delay(60); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
     BackHandler { ControlCenter.open = false }
     fun close() { ControlCenter.open = false }
 

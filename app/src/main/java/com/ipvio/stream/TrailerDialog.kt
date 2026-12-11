@@ -65,9 +65,13 @@ fun TrailerDialog(key: String?, onClose: () -> Unit, onOpenExternal: () -> Unit 
     if (!TrailerLogic.validKey(key)) return
     var attempt by remember(key) { mutableStateOf(0) }
     val playing = remember(key, attempt) { mutableStateOf(false) }
+    // The web player can report the same error several times: open the YouTube app only once
+    val opened = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val external = {
-        onOpenExternal()
-        onClose()
+        if (opened.compareAndSet(false, true)) {
+            onOpenExternal()
+            onClose()
+        }
     }
     Dialog(
         onDismissRequest = onClose,

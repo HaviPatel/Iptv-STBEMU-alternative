@@ -90,7 +90,7 @@ internal fun AppleMovie(
     val firstLang = remember { FocusRequester() }
     BackHandler(enabled = langOpen) { langOpen = false; runCatching { playFocus.requestFocus() } }
     BackHandler(enabled = !langOpen) { onBack() }
-    LaunchedEffect(item.id) { repeat(10) { delay(80); if (runCatching { playFocus.requestFocus() }.isSuccess) return@LaunchedEffect } }
+    LaunchedEffect(item.id) { repeat(10) { delay(80); if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
     LaunchedEffect(langOpen) { if (langOpen) { delay(60); runCatching { firstLang.requestFocus() } } }
 
     Box(Modifier.fillMaxSize().background(ApBg)) {
@@ -170,7 +170,7 @@ internal fun AppleMovie(
                 Column {
                     Text(raw = true, text = "Cast and crew", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = ax(96), bottom = ax(18)))
                     LazyRow(contentPadding = PaddingValues(horizontal = ax(96), vertical = ax(10)), horizontalArrangement = Arrangement.spacedBy(ax(36))) {
-                        items(cast, key = { it.id }) { p -> ApPerson(p) { onPerson(PersonRef(p.id, p.name, p.photo, item.title)) } }
+                        items(cast.distinctBy { it.id }, key = { it.id }) { p -> ApPerson(p) { onPerson(PersonRef(p.id, p.name, p.photo, item.title)) } }
                     }
                 }
             }
@@ -178,7 +178,7 @@ internal fun AppleMovie(
                 Column {
                     Text(raw = true, text = "More like this", color = Color.White, fontSize = axs(28), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = ax(96), bottom = ax(18)))
                     LazyRow(contentPadding = PaddingValues(horizontal = ax(96), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(28))) {
-                        items(more, key = { it.id }) { x -> ApPosterCard(x) { onOpenItem(x) } }
+                        items(more.distinctBy { it.id }, key = { it.id }) { x -> ApPosterCard(x) { onOpenItem(x) } }
                     }
                 }
             }

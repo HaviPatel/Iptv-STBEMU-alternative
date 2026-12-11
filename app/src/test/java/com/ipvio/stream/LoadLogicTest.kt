@@ -129,6 +129,11 @@ http://h/x
         assertNull(LoadLogic.xtreamParts("http://s.tld/list.m3u"))
     }
 
+    @Test fun xtreamPartsKeepsAPasswordWithAStrayPercentSign() {
+        val url = "http://s.tld:8080/get.php?username=bob&password=50%off&type=m3u_plus"
+        assertEquals(Triple("http://s.tld:8080", "bob", "50%off"), LoadLogic.xtreamParts(url))
+    }
+
     @Test fun zwischenspeicherV5_nurGezeigteMitZahlenDerGanzenListe() {
         val hidden = setOf("en", "tr")
         val p = M3uParser.parseStream(StringReader(m3u), hidden)

@@ -391,7 +391,7 @@ private fun ApItemRow(r: ApRow, onOpen: (Item) -> Unit) {
     Column {
         ApRowTitle(r.title, r.onAll)
         LazyRow(state = RowStates.get("ap|" + r.key), contentPadding = PaddingValues(horizontal = ax(96), vertical = ax(14)), horizontalArrangement = Arrangement.spacedBy(ax(if (r.wide) 32 else 28))) {
-            items(r.items, key = { it.id }) { item ->
+            items(r.items.distinctBy { it.id }, key = { it.id }) { item ->
                 ApCard(item, wide = r.wide, sub = null, progress = -1f, modifier = Modifier.restoreFocus(item.id)) { onOpen(item) }
             }
             r.onAll?.let { all -> item(key = "all") { ApMoreCard(r.wide, Modifier.restoreFocus("all:" + r.key), all) } }

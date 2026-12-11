@@ -51,8 +51,9 @@ object ListImportApply {
         val rows = runCatching { ListImportLogic.parse(name, bytes) }.getOrDefault(emptyList())
         val hits = ListImportLogic.match(rows, PlaylistStore.channels)
         val source = ImportedLists.sourceOf(bytes)
-        // Own collections only: history and "My list" stay untouched
-        for (st in ListImportLogic.Status.values()) {
+        // Own collections only: history and "My list" stay untouched. A file that could not be read, or a playlist that
+        // is not loaded yet, keeps the lists from the last import instead of wiping them
+        if (ListImportLogic.shouldReplace(rows.size, PlaylistStore.channels.size)) for (st in ListImportLogic.Status.values()) {
             ImportedLists.set(ctx, source, st, hits.filter { it.second == st }.map { it.first.id }.distinct())
         }
         Toast.makeText(

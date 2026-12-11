@@ -143,7 +143,7 @@ private fun applyStyle(v: PlayerView) {
     sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SubStyle.SIZES[AppSettings.subSize].second)
 }
 
-private fun findActivity(c: Context): ComponentActivity? =
+internal fun findActivity(c: Context): ComponentActivity? =
     generateSequence<Context>(c) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<ComponentActivity>().firstOrNull()
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -305,6 +305,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val epIdx = if (cur.live) -1 else epList.indexOfFirst { it.season == cur.season && it.num == cur.episode }
     val hasPrev = epIdx > 0
     val hasNext = epIdx >= 0 && epIdx < epList.lastIndex
+    // Current values for code that lives longer than one composition (player listener, ticks, the 500 ms loop):
+    // the series often arrives after the player opened (first only a stub with few episodes)
+    val seriesNow by rememberUpdatedState(seriesItem)
+    val epListNow by rememberUpdatedState(epList)
+    val hasNextNow by rememberUpdatedState(hasNext)
 
     // These values change only rarely although pos ticks every 500 ms – hence "derived":
     // the player is only recomposed when the result really changes.
@@ -418,7 +423,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun currentAlts(): List<Variant> = when {
         cur.live -> liveAlts
         cur.alts.isNotEmpty() -> cur.alts
-        cur.season > 0 || cur.episode > 0 -> epList.firstOrNull { it.season == cur.season && it.num == cur.episode }?.variants.orEmpty()
+        cur.season > 0 || cur.episode > 0 -> epListNow.firstOrNull { it.season == cur.season && it.num == cur.episode }?.variants.orEmpty()
         else -> emptyList()
     }
 
@@ -459,7 +464,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             player.trackSelectionParameters = it.buildUpon().setConstrainAudioChannelCountToDeviceCapabilities(false).build()
         }
         applyTunneling()
+        // A track picked by hand on the last title must not stick to this one (same track groups across one provider's
+        // channels): the language preferences and this title's own memory decide again
         var p = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
         val audios = TrackLogic.audioPrefs(AppSettings.audioLang, AppSettings.audioLang2, mem?.first)
         p = p.setPreferredAudioLanguages(*audios.toTypedArray())
         val subOn = if (mem != null) mem.second != null else AppSettings.subMode == TrackLogic.SUB_ALWAYS
@@ -568,7 +577,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val p = player.currentPosition
         if (p <= 0) return
         val now = System.currentTimeMillis()
-        val si = seriesItem
+        val si = seriesNow
+        val epList = epListNow
         var next: Entry? = null
         if (si != null && (cur.season > 0 || cur.episode > 0)) {
             // Progress of this episode (bar/check mark in the episode list)
@@ -588,7 +598,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     fun playEpisode(ep: Episode) {
-        val si = seriesItem ?: return
+        val si = seriesNow ?: return
         saveProgress()
         val saved = VariantPref.get(ctx, si.id)
         val v = pickVariant(ep, saved.first, saved.second, saved.third, PlaybackPrefs.cap(ctx))
@@ -632,9 +642,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
      */
     fun rewindLive() {
         val ch = curItem ?: return
+        val startedOn = cur.url
         scope.launch {
             val now = System.currentTimeMillis() / 1000
             val pick = CatchupSeekLogic.pick(EpgFull.get(ch), CatchupSeekLogic.target(now, step / 1000))
+            // The guide came late and the user zapped meanwhile: do not jump back to the old channel's archive
+            if (cur.url != startedOn) return@launch
             if (pick == null || !Catchup.canPlay(ch, pick.show, now)) flash = Flash(null, "Nicht im Archiv verfügbar")
             else playArchive(ch, pick.show, pick.offsetSec * 1000L)
         }
@@ -751,7 +764,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     retries++
                     msg = if (liveNow) "Verbindung unterbrochen – neuer Versuch ($retries)" else "Verbindung unterbrochen – neuer Versuch ($retries/3)"
                     // Live: keep trying with a growing pause (at most 15 s), and back to the live picture
-                    h.postDelayed({ if (liveNow) LiveTimeshift.reconnect(player) else player.prepare() }, minOf(1500L * retries, 15_000L))
+                    // Only for the same stream: after a zap or a catch-up start meanwhile the new one must not be reopened
+                    val u = cur.url
+                    h.postDelayed({ if (cur.url == u) { if (liveNow) LiveTimeshift.reconnect(player) else player.prepare() } }, minOf(1500L * retries, 15_000L))
                 } else {
                     // Finally failed: remember the link (only if the link is the cause) and try another source
                     if (cur.archive == null && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
@@ -790,7 +805,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     if (cur.live && cur.archive == null && liveEnds < 30) {
                         liveEnds++
                         msg = "Stream beendet – verbinde neu …"
-                        h.postDelayed({ LiveTimeshift.reconnect(player) }, 800L)
+                        val u = cur.url
+                        h.postDelayed({ if (cur.url == u) LiveTimeshift.reconnect(player) }, 800L)
                     } else onEnded()
                 }
             }
@@ -926,7 +942,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 dur = player.duration.coerceAtLeast(0)
                 buffered = player.bufferedPosition
                 // Some servers never report the end: move to the next episode myself shortly before the end
-                if (!cur.live && cur.archive == null && hasNext && AppSettings.autoNext && !nextDismissed && dur > 0 && dur - pos in 0..700L && player.isPlaying) onEnded()
+                if (!cur.live && cur.archive == null && hasNextNow && AppSettings.autoNext && !nextDismissed && dur > 0 && dur - pos in 0..700L && player.isPlaying) onEnded()
             }
             delay(500)
         }
@@ -1017,6 +1033,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             if (ok) return@LaunchedEffect
             delay(70)
         }
+        // The button of the closed panel is not on screen: the first button instead, so the keys never go nowhere
+        if (controls && panel == Panel.NONE && !showGuide && !showChannels) runCatching { firstFocus.requestFocus() }
     }
     // Channel list and TV guide close themselves when no key is pressed for a while.
     LaunchedEffect(showChannels) {
@@ -1541,7 +1559,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                     PlayerIcon(PIcon.AudioSubs, it)
                                 }
                                 // Live channel with several qualities: pick the stream (4K / Full HD / HD / SD)
-                                PlayerButtonsLogic.QUALITY -> PRoundButton(firstMod(id), label = "Qualität", onLabel = setLabel, onClick = { openPanel(Panel.QUALITY) }) {
+                                PlayerButtonsLogic.QUALITY -> PRoundButton(Modifier.focusRequester(btn.getValue(Panel.QUALITY)).then(firstMod(id)), label = "Qualität", onLabel = setLabel, onClick = { openPanel(Panel.QUALITY) }) {
                                     AppIcon(AIcon.Sliders, it, size = 26.dp)
                                 }
                                 PlayerButtonsLogic.SCORE -> PRoundButton(firstMod(id), label = "Score-Overlay", onLabel = setLabel, onClick = { scoreDlg = true }) {
@@ -1557,7 +1575,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 }) {
                                     AppIcon(AIcon.Layers, it, size = 26.dp)
                                 }
-                                PlayerButtonsLogic.EXTERNAL -> PRoundButton(firstMod(id), label = "Extern öffnen", onLabel = setLabel, onClick = { player.pause(); openExternal(ctx, cur.url, cur.title) }) {
+                                PlayerButtonsLogic.EXTERNAL -> PRoundButton(firstMod(id), label = "Extern öffnen", onLabel = setLabel, onClick = { player.pause(); openExternal(ctx, resolvedUrl.ifEmpty { cur.url }, cur.title) }) {
                                     PlayerIcon(PIcon.External, it)
                                 }
                             }

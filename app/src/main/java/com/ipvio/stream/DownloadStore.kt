@@ -18,6 +18,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.NoOpCacheEvictor
@@ -190,11 +191,22 @@ object DownloadStore {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val m = DownloadManager(app, db, cache, DefaultDataSource.Factory(app, http), Executors.newFixedThreadPool(2))
+        // T-091: a paired device that does not hold the login never streams from the provider (also for downloads)
+        val gated = ResolvingDataSource.Factory(http) { spec ->
+            if (!Handoff.mayUsePortal()) throw java.io.IOException("handoff: the other device is using the login")
+            spec
+        }
+        val m = DownloadManager(app, db, cache, DefaultDataSource.Factory(app, gated), Executors.newFixedThreadPool(2))
         // One download at a time: a slow connection gets the full bandwidth and the progress stays readable
         m.setMaxParallelDownloads(1)
         m.setRequirements(requirementsFor(wifiOnly(app)))
         m.addListener(object : DownloadManager.Listener {
+            // The engine reads its index in the background: before this, currentDownloads is empty
+            override fun onInitialized(manager: DownloadManager) {
+                manager.currentDownloads.forEach { update(it) }
+                version++
+                bg.launch { cleanup(app) }
+            }
             override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
                 // T-085 diagnostics: state changes in the in-app log, to find lists that show "no downloads"
                 Diag.note("Download ${download.request.id.take(40)}: state ${download.state}, known ${manager.currentDownloads.size}")
@@ -282,6 +294,23 @@ object DownloadStore {
             Entry(r.id, r.title, Download.STATE_COMPLETED, r.bytes, r.uri, 100, missing = (store?.getCachedLength(r.uri, 0, 1) ?: 0L) <= 0L)
         }
         return fromEngine + fromList
+    }
+
+    /** T-091: downloads paused because the other device took the login (resumed when this device gets it back). */
+    @Volatile private var handoffPaused = false
+
+    /** T-091: this device lost the login: every download stops until it is back. Any thread. */
+    fun pauseForHandoff(c: Context) {
+        if (manager == null) return
+        handoffPaused = true
+        Handler(Looper.getMainLooper()).post { runCatching { manager?.pauseDownloads() } }
+    }
+
+    /** T-091: this device holds the login again: downloads paused by [pauseForHandoff] continue. Any thread. */
+    fun resumeAfterHandoff(c: Context) {
+        if (!handoffPaused) return
+        handoffPaused = false
+        Handler(Looper.getMainLooper()).post { runCatching { manager?.resumeDownloads() } }
     }
 
     /** Stop reason used for a paused download (any value other than "none" keeps it stopped). */

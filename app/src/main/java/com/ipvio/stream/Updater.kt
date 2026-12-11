@@ -14,9 +14,12 @@ import java.util.concurrent.TimeUnit
 class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext
+        TlsFallback.init(c)
         General.init(c)
         AppDns.init(c)
         Config.init(c)
+        // T-091: started by the system without the app screen; a paired device must know whether it may use the login
+        Handoff.init(c)
         val now = System.currentTimeMillis()
         val url = PlaylistStore.savedUrl(c) ?: return Result.success()
         // Someone is watching right now: do not reload now (large lists cost memory and processing time). The job runs hourly

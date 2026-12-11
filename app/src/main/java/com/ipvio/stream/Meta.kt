@@ -158,7 +158,7 @@ object MetaRepo {
             dirty = true
         }
     }
-    private val seasons = HashMap<String, List<EpMeta>>()
+    private val seasons = java.util.concurrent.ConcurrentHashMap<String, List<EpMeta>>()
     private val gate = Semaphore(6)
     private const val IMG = "https://image.tmdb.org/t/p/"
     private const val TTL = 30L * 24 * 3600 * 1000

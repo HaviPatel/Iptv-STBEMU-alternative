@@ -87,7 +87,7 @@ object Handoff {
     /** May this device send anything to the portal now? Not paired: always. */
     fun mayUsePortal(): Boolean {
         val r = role ?: return true
-        awaitCheck()
+        if (!awaitCheck()) return false
         if (state.holder != r) return false
         if (r == PHONE && !wifiOk) return false
         return true
@@ -118,14 +118,26 @@ object Handoff {
     else lockedText()
 
     /** Phone of a pair, for the shared playlist: lists are only read from the stored copy (never from the portal). */
-    fun copiedList(url: String): Boolean = role == PHONE && sharedUrl != null && PlaylistStore.key(url) == PlaylistStore.key(sharedUrl!!)
-
-    private fun awaitCheck() {
-        if (!checking) return
-        if (Looper.myLooper() == Looper.getMainLooper()) return
-        val until = System.currentTimeMillis() + HandoffLogic.START_WAIT_MS + 2_000L
-        while (checking && System.currentTimeMillis() < until) Thread.sleep(50)
+    fun copiedList(url: String): Boolean {
+        if (role != PHONE) return false
+        val s = sharedUrl ?: return false
+        return PlaylistStore.key(url) == PlaylistStore.key(s)
     }
+
+    /**
+     * Waits for the start check. False = it did not finish in time, so the portal stays closed (fail closed): the start check
+     * can take up to about 20 s when the other device moved to a new address and has to be looked for on the network.
+     */
+    private fun awaitCheck(): Boolean {
+        if (!checking) return true
+        if (Looper.myLooper() == Looper.getMainLooper()) return true
+        val until = System.currentTimeMillis() + CHECK_MAX_MS
+        while (checking && System.currentTimeMillis() < until) Thread.sleep(50)
+        return !checking
+    }
+
+    /** Longest wait for the start check (state message, look-up on the network, second try). */
+    private const val CHECK_MAX_MS = 30_000L
 
     // ------------------------------------------------------------------ start
 
@@ -181,12 +193,19 @@ object Handoff {
         state = new
         prefs(app).edit().putString("state", new.encode()).commit()
         if (had && new.holder != r) dropPortal()
+        if (!had && new.holder == r) runCatching { DownloadStore.resumeAfterHandoff(app) }
         changed()
     }
 
+    /**
+     * This device must stop using the login now: the player closes, the portal session is dropped, requests still running are
+     * cancelled, movie downloads pause and recordings stop (each of them streams from the provider too).
+     */
     private fun dropPortal() {
         closePlayer()
         runCatching { StalkerApi.forgetSessions() }
+        runCatching { DownloadStore.pauseForHandoff(app) }
+        main.post { runCatching { Recorder.active.filter { it.running }.forEach { Recorder.stop(app, it) } } }
     }
 
     // ------------------------------------------------------------------ phone: app on screen or not, Wi-Fi
@@ -392,23 +411,36 @@ object Handoff {
     class Reply(val st: KeyState?, val listVer: String?, val files: JSONArray?, val play: JSONObject?)
 
     /** Signed message to the other device; null = no (valid) answer. */
-    private fun send(op: String, timeoutMs: Int): Reply? {
+    private fun send(op: String, timeoutMs: Int): Reply? = signedMessage(op)?.let { postMessage(it, timeoutMs) }
+
+    /** A message with everything taken from this moment (key, role, state, port), sent later by [postMessage]. */
+    private class Msg(val k: ByteArray, val body: String, val nonce: String, val role: String, val host: String?, val port: Int)
+
+    private fun signedMessage(op: String): Msg? {
         val k = key ?: return null
-        val body = JSONObject().put("op", op).put("ts", System.currentTimeMillis()).put("n", HandoffLogic.randomHex(12))
-            .put("from", role).put("st", state.encode()).put("port", server?.port ?: 0).toString()
-        val ans = postToPeer("/h/msg", body, k, timeoutMs) ?: return null
-        return parseReply(ans, k, JSONObject(body).getString("n"))
+        val r = role ?: return null
+        val n = HandoffLogic.randomHex(12)
+        val body = JSONObject().put("op", op).put("ts", System.currentTimeMillis()).put("n", n)
+            .put("from", r).put("st", state.encode()).put("port", server?.port ?: 0).toString()
+        return Msg(k, body, n, r, peerHost, peerPort)
     }
 
-    private fun postToPeer(path: String, body: String, k: ByteArray, timeoutMs: Int): HandoffNet.Answer? {
-        val h = peerHost
-        if (h != null && peerPort > 0) HandoffNet.post(h, peerPort, path, body, HandoffLogic.sign(k, body), timeoutMs)?.let { return it }
+    private fun postMessage(m: Msg, timeoutMs: Int = 2_000): Reply? {
+        val ans = postToPeer("/h/msg", m.body, m.k, timeoutMs, m.role, m.host, m.port) ?: return null
+        return parseReply(ans, m.k, m.nonce)
+    }
+
+    private fun postToPeer(
+        path: String, body: String, k: ByteArray, timeoutMs: Int, myRole: String, h: String?, hPort: Int,
+    ): HandoffNet.Answer? {
+        if (h != null && hPort > 0) HandoffNet.post(h, hPort, path, body, HandoffLogic.sign(k, body), timeoutMs)?.let { return it }
         // Address changed (new address from the router)? Look for the other device on the home network
-        val other = if (role == PHONE) HandoffNet.SERVICE_TV else HandoffNet.SERVICE_PHONE
+        val other = if (myRole == PHONE) HandoffNet.SERVICE_TV else HandoffNet.SERVICE_PHONE
         val found = HandoffNet.discover(app, other, 4_000) ?: return null
-        if (found.first == h && found.second == peerPort) return null
+        if (found.first == h && found.second == hPort) return null
         val a = HandoffNet.post(found.first, found.second, path, body, HandoffLogic.sign(k, body), timeoutMs) ?: return null
-        peerHost = found.first; peerPort = found.second; save()
+        // Still paired (not unpaired meanwhile): remember the new address
+        if (role == myRole) { peerHost = found.first; peerPort = found.second; save() }
         return a
     }
 
@@ -472,10 +504,16 @@ object Handoff {
     // ------------------------------------------------------------------ lists (TV hands its files to the phone)
 
     private var infoCache: Pair<String, JSONArray>? = null
+    /**
+     * Lock of the list files only. Not the object's own lock: [setState] uses that one, and a handover must never wait for a
+     * list download or for checksums of large files.
+     */
+    private val listLock = Any()
 
     /** TV: version and checksums of the shared playlist's list files (checksums only recomputed when a file changed). */
-    @Synchronized
-    private fun listInfo(): Pair<String, JSONArray>? {
+    private fun listInfo(): Pair<String, JSONArray>? = synchronized(listLock) { listInfoLocked() }
+
+    private fun listInfoLocked(): Pair<String, JSONArray>? {
         val u = sharedUrl ?: return null
         val names = HandoffLogic.listFiles(PlaylistStore.key(u))
         val files = names.map { File(app.filesDir, it) }.filter { it.isFile }
@@ -506,8 +544,11 @@ object Handoff {
     }
 
     /** Phone: download the TV's list files when they changed; they are used at the next fresh start of the app. */
-    @Synchronized
     private fun stageListsIfNew(files: JSONArray, ver: String?) {
+        synchronized(listLock) { stageListsLocked(files, ver) }
+    }
+
+    private fun stageListsLocked(files: JSONArray, ver: String?) {
         if (ver == null || ver == lastListVer) return
         val k = key ?: return
         if (downloadLists(files, k, staged = true)) {
@@ -665,6 +706,9 @@ object Handoff {
         p.putString("state", st.encode()).putString("home", print).putString("list_ver", d.optString("lv"))
         p.putString("peer_host", l.host).putInt("peer_port", l.port).putString("peer_name", d.optString("tv").take(40))
         p.commit()
+        // In memory too: until the app restarts, the gate must already treat this device as the paired phone
+        role = PHONE; state = st; homePrint = print
+        portalHost = StalkerLogic.parse(url)?.portal?.let { runCatching { java.net.URI(it).host }.getOrNull() }
         useTvAgent(d.optString("ua"))
         Profiles.sp(app, "ipvio_lang").edit().putString("hidden", LangTagLogic.encode(LangTagLogic.decode(d.optString("hidden"))))
             .putBoolean("all", d.optBoolean("all")).commit()
@@ -678,8 +722,12 @@ object Handoff {
     /** Unpair on this device (and tell the other one). The phone also removes the copied login and lists. */
     fun unpair(c: Context, tellOther: Boolean = true) {
         if (!this::app.isInitialized) init(c)
-        if (tellOther && key != null) Thread({ runCatching { send("unpair", 2_000) } }, "handoff-unpair").start()
+        // The signed message is built now, before the fields below are cleared (the thread runs after that)
+        val msg = if (tellOther) signedMessage("unpair") else null
+        if (msg != null) Thread({ runCatching { postMessage(msg) } }, "handoff-unpair").start()
         val wasPhone = role == PHONE
+        // The phone was watching: it stops now (its copied login is removed below)
+        if (wasPhone && state.holder == PHONE) dropPortal()
         val url = sharedUrl
         prefs(app).edit().clear().commit()
         role = null; key = null; peerHost = null; peerPort = 0; peerName = ""
@@ -690,6 +738,7 @@ object Handoff {
             runCatching { cmUnbind() }
         }
         sharedUrl = null; portalHost = null
+        server?.stop(); server = null
         changed()
     }
 
