@@ -439,6 +439,8 @@ object M3uParser {
     ) {
         /** T-067: split off from the first series of the same name (then its year or country tells them apart). */
         var split = false
+        /** #22: newest "added" date of the series' entries (Unix seconds, 0 = unknown). */
+        var added = 0L
         var n = 0
         var ss = IntArray(4)
         var nn = IntArray(4)
@@ -535,6 +537,7 @@ object M3uParser {
                             .also { if (key != base) it.split = true }
                     }
                     if (acc.done) return@entries
+                    attr(e.info, "added")?.toLongOrNull()?.let { if (it > acc.added) acc.added = it }
                     val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.n + 1)
                     val vl = pool.ofOrNull(LANG.find(e.name)?.groupValues?.get(1)?.uppercase())
                     val label = pool.of(listOfNotNull(vl, q, group.take(18)).joinToString(" · "))
@@ -581,7 +584,7 @@ object M3uParser {
             // title ("The Office (UK)"). The first series stays exactly as before.
             val year = if (acc.split) SeriesKeyLogic.yearOf(acc.dist) else null
             val title = if (acc.split && acc.dist != null && year == null) "${acc.title} (${acc.dist})" else acc.title
-            out.add(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang))
+            out.add(Item("s_$key", Kind.SERIES, title, year, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang, added = acc.added))
         }
         out.trimToSize()
         return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup, ParseReport(nEntries, nSep, nLang, nMode, nEp))

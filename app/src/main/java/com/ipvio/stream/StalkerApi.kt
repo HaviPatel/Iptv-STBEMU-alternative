@@ -247,6 +247,8 @@ object StalkerApi {
         }
         onCats(more)
         out.flush()
+        // Without dates "Recently added" can only follow the list order; the log says which case this portal is
+        runCatching { Diag.note("Stalker: ${em.dated} of ${em.seen} movies and series have an added date") }
         if (n == 0) {
             val why = if (note.isNotEmpty()) " ($note)" else ""
             throw PlaylistError("Das Portal hat keine Sender geliefert$why. MAC-Adresse und Abo beim Anbieter prüfen.")
@@ -296,9 +298,14 @@ object StalkerApi {
     private class Emitter(val src: StalkerLogic.Source, val put: (String) -> Unit) {
         private val movies = HashSet<String>()
         private val series = HashSet<String>()
+        /** Titles seen and how many of them carry an "added" date the app can read (for the diagnostics log). */
+        var seen = 0
+        var dated = 0
 
         fun video(o: JSONObject, type: String, cid: String, cname: String) {
             val f = fields(o)
+            seen++
+            if (StalkerLogic.addedSeconds(f["added"]) > 0L) dated++
             if (type == "series" || o.optString("is_series") == "1") {
                 val nm = (f["name"] ?: f["title"] ?: "").trim().lowercase()
                 if (nm.isNotEmpty() && series.add(nm))

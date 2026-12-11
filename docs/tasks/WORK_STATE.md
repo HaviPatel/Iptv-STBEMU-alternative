@@ -147,3 +147,12 @@ The full list with test steps is in `docs/tasks/WORK_STATE-history.md`, section 
 - Known limit: the maintainer's Stalker portal sends no programme info, so every row shows "No programme info" until the portal EPG (`get_short_epg`) is read. That is the open "what's on now" item in `HANDOFF.md`.
 - Next: player in the prototype layout (`Player.dc.html`), then a device pass over B-031 to B-049.
 
+
+## 2026-12-10 Newest provider titles first (B-050), branch work/new-movies from main
+
+- Asked: categories kept showing the same movies instead of the provider's new uploads; "Recently Added" did not work.
+- Causes found: (1) category rows used `l.take(40)` / `list.take(60)`, but a Stalker category is written oldest first (the portal's newest page is reversed) and titles loaded later go in front, so rows showed the oldest titles and never the new ones; (2) Stalker entries had no `added` date, so "Recently Added" fell back to the end of the whole list: only the last series category, and the tile's page (sorted "Recently added" again) turned those 40 round.
+- Done: `StalkerLogic.addedSeconds` (Ministra date-time, Unix s/ms, dd.mm.yyyy) and `added="…"` on movie and series lines; series keep their newest `added` in `M3uParser`; `newestRow` (RecentSortLogic.newestN) for category rows in `HomeScreen.kt` (Apple and classic), hero candidates; Categories preview and tile; Boomer New rows; Recently Added tile opens all movies+series with dates, else the 40 newest unsorted; diagnostics line with the dated count (`StalkerApi.write`). Test `StalkerAddedTest`. B-050, CHANGELOG.
+- Checks: JVM tests here (Kotlin 2.0.21, JUnit 4.13.2) StalkerAddedTest, RecentSortLogicTest, StalkerCategoryTest, SeasonMergeParseTest, PlaylistCompletenessTest 34/34; behaviour-check 85 markers, 0 missing (main has no B-049). CI: see the commit. Not device tested.
+- Shipped from main's state (without the unpublished Live TV guide grid on work/apple-home); work/apple-home gets this change merged in.
+- Device step: press "Refresh lists" once after the update, so the stored list gets the dates.

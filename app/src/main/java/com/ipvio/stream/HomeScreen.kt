@@ -108,6 +108,12 @@ private fun ipvioGroups(list: List<Item>): Map<String, List<Item>> {
     return sorted.associate { it.key to it.value }
 }
 
+/**
+ * The first [n] titles of a category row: newest first by the provider's added date, otherwise from the end of the list
+ * (the list holds the oldest titles first, and titles loaded later from the portal go in front).
+ */
+private fun newestRow(l: List<Item>, n: Int): List<Item> = RecentSortLogic.newestN(l, n) { it.added }
+
 private fun providerGroups(list: List<Item>): Map<String, List<Item>> {
     val g = list.groupBy { it.group }
     val order = PlaylistStore.catOrder
@@ -355,12 +361,12 @@ fun HomeScreen(
     val ready = remember { mutableStateListOf<Item>() }
     // Also use the sizes of movies/series as a key: if the computed home screen arrives only after the list (and without trend titles,
     // i.e. the same empty trend list), the selection stayed empty and the big picture was missing.
-    val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab, picks) {
+    val candidates = remember(all, trendItems, newMovies, newSeries, tab, picks) {
         if (tab == 0 && apple && picks.isNotEmpty()) (picks.take(12) + trendItems.take(6)).distinctBy { it.id }
         else when (tab) {
-            1 -> (trendItems.filter { it.kind == Kind.MOVIE }.take(8) + rowMovies.takeLast(30).reversed())
-            2 -> (trendItems.filter { it.kind == Kind.SERIES }.take(8) + rowSeries.takeLast(30).reversed())
-            else -> (trendItems.take(8) + rowMovies.takeLast(25).reversed() + rowSeries.takeLast(15).reversed())
+            1 -> (trendItems.filter { it.kind == Kind.MOVIE }.take(8) + newMovies.take(30))
+            2 -> (trendItems.filter { it.kind == Kind.SERIES }.take(8) + newSeries.take(30))
+            else -> (trendItems.take(8) + newMovies.take(25) + newSeries.take(15))
         }.distinctBy { it.id }
     }
     // Movies/series: tabs at the top next to the search (instead of the big buttons under the picture)
@@ -738,6 +744,13 @@ fun HomeScreen(
                         }
                         val liveGenres = remember(live) { LiveGenre.split(live) }
                         fun browse(title: String, l: List<Item>) = onBrowse(BrowseReq(title, l, SORT_NEW))
+                        // With the provider's dates: every movie and series, newest first. Without dates the list is already in
+                        // newest-first order, so it keeps that order (sorting it as "Recently added" again would turn it round).
+                        fun openRecent() {
+                            val vod = rowMovies + rowSeries
+                            if (vod.any { it.added > 0L }) browse("Recently Added", vod)
+                            else onBrowse(BrowseReq("Recently Added", newAll, SORT_PLAYLIST))
+                        }
                         fun liveGenre(key: String) { LiveMemory.setSel(ctx, key); onTab(3) }
                         val dock = listOf(
                             TvTile("foryou", "For You", Color(0xFFFF4F6D), Color(0xFFC2164C), icon = AIcon.Sparkle) { forYou = true },
@@ -755,7 +768,7 @@ fun HomeScreen(
                             if (liveGenres.containsKey("GEN:sport")) TvTile("sports", "Sports", Color(0xFF34D27A), Color(0xFF0E8A45), menuIcon = MenuLogic.SPORT) { liveGenre("GEN:sport") } else null,
                             if (liveGenres.containsKey("GEN:news")) TvTile("news", "News", Color(0xFFFF5A52), Color(0xFFB3141D), icon = AIcon.Info) { liveGenre("GEN:news") } else null,
                             if (liveGenres.containsKey("GEN:music")) TvTile("music", "Music", Color(0xFFFF6BC1), Color(0xFFC4177C), icon = AIcon.Music) { liveGenre("GEN:music") } else null,
-                            if (newAll.isNotEmpty()) TvTile("recent", "Recently Added", Color(0xFF8A7DFF), Color(0xFF4B37C9), menuIcon = 9) { browse("Recently Added", newAll) } else null,
+                            if (newAll.isNotEmpty()) TvTile("recent", "Recently Added", Color(0xFF8A7DFF), Color(0xFF4B37C9), menuIcon = 9) { openRecent() } else null,
                             TvTile("refresh", "Refresh lists", Color(0xFF2FB8FF), Color(0xFF0B5FA8), icon = AIcon.Refresh) { ListRefresh.start(ctx) },
                             TvTile("settings", "Settings", Color(0xFF9AA0AB), Color(0xFF4B505B), menuIcon = MenuLogic.SETTINGS) { onTab(MenuLogic.SETTINGS) }
                         )
@@ -813,6 +826,8 @@ fun HomeScreen(
                     val trendIdsK = remember(trendK) { trendK.map { it.id }.toHashSet() }
                     val newIdsK = remember(newK) { newK.map { it.id }.toHashSet() }
                     val picksK = remember(picks, kind) { picks.filter { it.kind == kind } }
+                    // Category rows start with the newest titles (as the category page does), not the oldest of the list
+                    val groupRows = remember(groups) { groups.entries.take(12).map { (g, l) -> Triple(g, l, newestRow(l, 40)) } }
                     AppleHome(
                         state = states[tab], heroes = ready.toList(),
                         heroWhy = { h -> when { h.id in trendIdsK -> "Trending now"; h.id in newIdsK -> "New in $noun"; else -> "Featured" } },
@@ -824,7 +839,7 @@ fun HomeScreen(
                             ApRow("wl$tab", "My list", watchK),
                             ApRow("hr$tab", "Recently watched", histK),
                             ApRow("best$tab", "Top rated", if (top.size >= 8) top.take(30) else emptyList()) { onBrowse(BrowseReq("Top rated · $noun", top, SORT_RATING)) }
-                        ) + groups.entries.take(12).map { (g, l) -> ApRow("G$tab$g", g, l.take(40)) { onBrowse(BrowseReq(g, l, SORT_NEW)) } },
+                        ) + groupRows.map { (g, l, row) -> ApRow("G$tab$g", g, row) { onBrowse(BrowseReq(g, l, SORT_NEW)) } },
                         onOpen = onOpen, onPlay = onPlayNow, onResume = onResume,
                         chips = listOf(
                             "Categories" to { openCats() },
@@ -927,10 +942,10 @@ fun HomeScreen(
                                         ItemsRow("Top bewertet · Serien", topS, cardW, onOpen) { onBrowse(BrowseReq("Top bewertet · Serien", topS, SORT_RATING)) }
                                     } }
                                     "sg" -> { seriesG.entries.take(3).forEach { (g, l) ->
-                                        item(key = "s$g") { ItemsRow("Serien · $g", l, cardW, onOpen) { onBrowse(BrowseReq("Serien · $g", l, SORT_NEW)) } }
+                                        item(key = "s$g") { ItemsRow("Serien · $g", remember(l) { newestRow(l, 60) }, cardW, onOpen) { onBrowse(BrowseReq("Serien · $g", l, SORT_NEW)) } }
                                     } }
                                     "mg" -> { movieG.entries.take(3).forEach { (g, l) ->
-                                        item(key = "m$g") { ItemsRow("Filme · $g", l, cardW, onOpen) { onBrowse(BrowseReq("Filme · $g", l, SORT_NEW)) } }
+                                        item(key = "m$g") { ItemsRow("Filme · $g", remember(l) { newestRow(l, 60) }, cardW, onOpen) { onBrowse(BrowseReq("Filme · $g", l, SORT_NEW)) } }
                                     } }
                                 }
                             }
@@ -977,7 +992,7 @@ fun HomeScreen(
                             }
                             if (base.isNotEmpty() && (if (isM) newMovies else newSeries).isNotEmpty()) item(key = "new$tab") { ItemsRow("Neu hinzugefügt", if (isM) newMovies else newSeries, cardW, onOpen) { onBrowse(BrowseReq("Neu hinzugefügt · $noun", if (isM) rowMovies else rowSeries, SORT_NEW)) } }
                             if (top.size >= 8) item(key = "best$tab") { ItemsRow("Top bewertet", top, cardW, onOpen) { onBrowse(BrowseReq("Top bewertet · $noun", top, SORT_RATING)) } }
-                            groups.entries.take(12).forEach { (g, l) -> item(key = "G$tab$g") { ItemsRow(g, l, cardW, onOpen) { onBrowse(BrowseReq(g, l, SORT_NEW)) } } }
+                            groups.entries.take(12).forEach { (g, l) -> item(key = "G$tab$g") { ItemsRow(g, remember(l) { newestRow(l, 60) }, cardW, onOpen) { onBrowse(BrowseReq(g, l, SORT_NEW)) } } }
                             if (groups.size > 12) item { EmptyHint("Weitere Kategorien findest du unter „Kategorien“ oben.") }
 
                         }
