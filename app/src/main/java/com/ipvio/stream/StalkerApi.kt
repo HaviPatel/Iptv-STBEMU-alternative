@@ -100,7 +100,7 @@ object StalkerApi {
     }
 
     /** One login at a time per portal: parallel handshakes would each cancel the token of the one before. */
-    private val loginLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private val loginLocks = java.util.concurrent.ConcurrentHashMap<Int, Any>()
 
     /** The portal no longer accepts the session (token taken over by another box, expired or locked). */
     private fun authFailed(body: String) = body.contains("Authorization failed", ignoreCase = true)
