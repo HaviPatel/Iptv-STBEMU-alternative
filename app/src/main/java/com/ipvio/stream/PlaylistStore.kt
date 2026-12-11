@@ -654,6 +654,8 @@ object PlaylistStore {
     private fun rawFile(c: Context, url: String) = File(c.filesDir, "pl_" + key(url) + ".m3u")
     /** Stalker portal: categories of which only the newest titles were fetched while loading (see [StalkerMore]). */
     fun stalkerMoreFile(c: Context, url: String) = File(c.filesDir, "stalker_more_" + key(url) + ".tsv")
+    /** B-051: Stalker portal, every movie and series category (its newest page is fetched again when it is opened). */
+    fun stalkerCatsFile(c: Context, url: String) = File(c.filesDir, "stalker_cats_" + key(url) + ".tsv")
     private fun partFile(c: Context, url: String) = File(c.filesDir, "pl_" + key(url) + ".part")
     private fun infoFile(c: Context, url: String) = File(c.filesDir, "pl_" + key(url) + ".info")
     private fun tmp(f: File) = File(f.path + ".tmp")
@@ -661,7 +663,7 @@ object PlaylistStore {
     private fun deleteFiles(c: Context, url: String) {
         bumpGen(url)
         if (url.startsWith("file://")) runCatching { File(java.net.URI(url)).takeIf { it.path.contains("/imports/") }?.delete() }
-        val main = listOf(cacheFile(c, url), gzFile(c, url), rawFile(c, url), partFile(c, url), infoFile(c, url), Catchup.file(c, url), stalkerMoreFile(c, url))
+        val main = listOf(cacheFile(c, url), gzFile(c, url), rawFile(c, url), partFile(c, url), infoFile(c, url), Catchup.file(c, url), stalkerMoreFile(c, url), stalkerCatsFile(c, url))
         (main + main.map { tmp(it) }).forEach { runCatching { it.delete() } }
     }
 
@@ -968,9 +970,10 @@ object PlaylistStore {
         bytesRead = 0L; totalBytes = -1L; downloadDone = false
         val counter = CountingOut(FileOutputStream(part)) { bytesRead = it }
         var more: List<StalkerLogic.CatRef> = emptyList()
+        var allCats: List<StalkerLogic.CatRef> = emptyList()
         try {
             OutputStreamWriter(BufferedOutputStream(counter, 1 shl 16), Charsets.UTF_8).use { w ->
-                StalkerApi.write(src, w, { phase = it }, { if (cancelled()) throw CancellationException("abgebrochen") }) { more = it }
+                StalkerApi.write(src, w, { phase = it }, { if (cancelled()) throw CancellationException("abgebrochen") }, { more = it }) { allCats = it }
             }
         } catch (e: Throwable) {
             part.delete()
@@ -980,6 +983,7 @@ object PlaylistStore {
         if (!part.renameTo(raw)) throw IOException("Datei konnte nicht umbenannt werden")
         // Only after a successful load: which categories are loaded further on opening
         runCatching { stalkerMoreFile(c, u).writeText(StalkerLogic.encodeCats(more)) }
+        runCatching { stalkerCatsFile(c, u).writeText(StalkerLogic.encodeCats(allCats)) }
         StalkerMore.reset()
         return raw to Charsets.UTF_8
     }
@@ -1561,13 +1565,14 @@ object PlaylistStore {
     private var ids = HashSet<String>()
 
     @Synchronized
-    fun appendItems(c: Context, u: String, add: List<Item>): List<Item> {
+    fun appendItems(c: Context, u: String, add: List<Item>, atEnd: Boolean = false): List<Item> {
         if (add.isEmpty() || primaryUrl != u) return emptyList()
         val base = primaryItems
         if (idsFor !== base) { ids = HashSet<String>(base.size * 2).also { s -> base.forEach { s.add(it.id) } } }
         val fresh = add.filter { it.lang !in shownHidden && ids.add(it.id) }
-        // Titles loaded on demand are older than the loaded ones: insert in front (the app reads "new" from the end of the list)
-        val next = if (fresh.isEmpty()) base else fresh + base
+        // Titles loaded on demand are older than the loaded ones: insert in front (the app reads "new" from the end of the list).
+        // B-051: the newest page fetched again ([atEnd]) holds titles newer than all loaded ones: they go at the end.
+        val next = if (fresh.isEmpty()) base else if (atEnd) base + fresh else fresh + base
         primaryItems = next; idsFor = next
         if (fresh.isEmpty()) return fresh
         if (extras.isEmpty()) {
@@ -1575,8 +1580,8 @@ object PlaylistStore {
             // Extend the shown list by the new titles only instead of running all filters over the whole list
             val raw = rawChannels
             val shown = if (filteredFor === raw && filteredVer == filterVer()) filtered else shownOf(raw)
-            val all = fresh + raw
-            setItems(all, shownOf(fresh) + shown)
+            val all = if (atEnd) raw + fresh else fresh + raw
+            setItems(all, if (atEnd) shown + shownOf(fresh) else shownOf(fresh) + shown)
         } else rebuild(c)
         return fresh
     }

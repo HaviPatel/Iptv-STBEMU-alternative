@@ -269,6 +269,7 @@ object General {
     fun clearHistory(c: Context) {
         History.ids.clear()
         Profiles.sp(c, "ipvio_hist").edit().clear().apply()
+        History.clearItems(c)
     }
 
     fun clearResume(c: Context) {

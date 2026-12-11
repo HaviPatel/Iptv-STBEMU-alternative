@@ -296,8 +296,9 @@ fun HomeScreen(
     // Adult titles never show up in the history rows (home, movie/series tab, history page), independent of the parental switch
     // derivedStateOf: the lists are rebuilt only when history / favorites / My list really change, not on every
     // recomposition; the same list object lets the rows below skip instead of recomposing all their cards
-    val hist by remember(byId) { derivedStateOf { Parental.filter(History.ids.mapNotNull { byId[it] }) } }
-    val watchList by remember(byId) { derivedStateOf { Library.watch.mapNotNull { byId[it] } } }
+    // B-052: a title loaded on demand (not in the saved list after a restart) comes from the history's own copy
+    val hist by remember(byId) { derivedStateOf { Parental.filter(History.ids.mapNotNull { byId[it] ?: History.item(it) }) } }
+    val watchList by remember(byId) { derivedStateOf { Library.watch.mapNotNull { byId[it] ?: History.item(it) } } }
     val favLive by remember(byId) { derivedStateOf { Library.favs.mapNotNull { byId[it] }.filter { it.kind == Kind.LIVE } } }
     // Home rows: the same short lists without adult titles if wanted (Live TV, favorites tab and history keep them)
     val histHome = remember(hist, noAdult) { homeSafe(hist, noAdult) }
@@ -618,7 +619,7 @@ fun HomeScreen(
         else { lastBack = now; android.widget.Toast.makeText(ctx, Lang.tr("Noch einmal Zurück drücken zum Beenden"), android.widget.Toast.LENGTH_SHORT).show() }
     }
 
-    val resumeAll by remember(byId) { derivedStateOf { WatchStore.entries.mapNotNull { e -> byId[e.itemId]?.let { e to it } } } }
+    val resumeAll by remember(byId) { derivedStateOf { WatchStore.entries.mapNotNull { e -> (byId[e.itemId] ?: History.item(e.itemId))?.let { e to it } } } }
     val resumeList = remember(resumeAll, noAdult) { if (!noAdult) resumeAll else resumeAll.filterNot { ParentalLogic.isAdult(it.second.group, it.second.title) } }
     // Movies/series tab: the same lists filtered by kind, kept between recompositions
     val vodKind = if (tab == 1) Kind.MOVIE else Kind.SERIES
@@ -833,11 +834,12 @@ fun HomeScreen(
                         heroWhy = { h -> when { h.id in trendIdsK -> "Trending now"; h.id in newIdsK -> "New in $noun"; else -> "Featured" } },
                         resume = resumeK,
                         rows = listOf(
+                            // B-052: the watch history of this tab near the top (newest first); "See all" opens the whole list
+                            ApRow("hr$tab", "History", histK) { onBrowse(BrowseReq("History · $noun", histK, SORT_PLAYLIST)) },
                             ApRow("picks$tab", "Top picks for you", picksK),
                             ApRow("pop$tab", "Popular $noun", if (trendK.size >= 5) trendK else top.take(30)),
                             ApRow("new$tab", "New $noun", newK) { onBrowse(BrowseReq("New · $noun", if (isM) rowMovies else rowSeries, SORT_NEW)) },
                             ApRow("wl$tab", "My list", watchK),
-                            ApRow("hr$tab", "Recently watched", histK),
                             ApRow("best$tab", "Top rated", if (top.size >= 8) top.take(30) else emptyList()) { onBrowse(BrowseReq("Top rated · $noun", top, SORT_RATING)) }
                         ) + groupRows.map { (g, l, row) -> ApRow("G$tab$g", g, row) { onBrowse(BrowseReq(g, l, SORT_NEW)) } },
                         onOpen = onOpen, onPlay = onPlayNow, onResume = onResume,

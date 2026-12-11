@@ -180,7 +180,9 @@ object StalkerApi {
      */
     fun write(
         src: StalkerLogic.Source, out: Writer, onPhase: (String) -> Unit, check: () -> Unit,
-        onCats: (List<StalkerLogic.CatRef>) -> Unit = {}
+        onCats: (List<StalkerLogic.CatRef>) -> Unit = {},
+        /** B-051: every movie and series category that has titles (for fetching its newest page again on opening) */
+        onAll: (List<StalkerLogic.CatRef>) -> Unit = {}
     ): Int {
         onPhase("Zugang wird geprüft …")
         val s = login(src, force = true)
@@ -212,6 +214,7 @@ object StalkerApi {
         val cats = categories(s, "vod", "get_categories").filterKeys { it != "*" }.map { "vod" to it } +
             categories(s, "series", "get_categories").filterKeys { it != "*" }.map { "series" to it }
         val more = ArrayList<StalkerLogic.CatRef>()
+        val allCats = ArrayList<StalkerLogic.CatRef>()
         val skipped = ArrayList<Pair<String, Map.Entry<String, String>>>()
         var failedInRow = 0
         var cooldowns = 0
@@ -219,6 +222,7 @@ object StalkerApi {
         fun load(type: String, cid: String, cname: String): Paged {
             val r = firstPage(src, type, cid, cname, check, em)
             if (r.more && r.last > 0) more.add(StalkerLogic.CatRef(type, cid, StalkerLogic.groupName(cname), r.total, r.last))
+            if (r.last > 0) allCats.add(StalkerLogic.CatRef(type, cid, StalkerLogic.groupName(cname), r.total, r.last))
             return r
         }
         for ((idx, c) in cats.withIndex()) {
@@ -246,9 +250,10 @@ object StalkerApi {
             }
         }
         onCats(more)
+        onAll(allCats)
         out.flush()
         // Without dates "Recently added" can only follow the list order; the log says which case this portal is
-        runCatching { Diag.note("Stalker: ${em.dated} of ${em.seen} movies and series have an added date") }
+        runCatching { Diag.note("Stalker: ${em.dated} of ${em.seen} movies and series have an added date" + (em.sample?.let { " (e.g. \"$it\")" } ?: "")) }
         if (n == 0) {
             val why = if (note.isNotEmpty()) " ($note)" else ""
             throw PlaylistError("Das Portal hat keine Sender geliefert$why. MAC-Adresse und Abo beim Anbieter prüfen.")
@@ -301,11 +306,14 @@ object StalkerApi {
         /** Titles seen and how many of them carry an "added" date the app can read (for the diagnostics log). */
         var seen = 0
         var dated = 0
+        /** The first "added" value as the portal sent it (a date, for the diagnostics log) */
+        var sample: String? = null
 
         fun video(o: JSONObject, type: String, cid: String, cname: String) {
             val f = fields(o)
             seen++
             if (StalkerLogic.addedSeconds(f["added"]) > 0L) dated++
+            if (sample == null) f["added"]?.takeIf { it.isNotBlank() }?.let { sample = it.take(32) }
             if (type == "series" || o.optString("is_series") == "1") {
                 val nm = (f["name"] ?: f["title"] ?: "").trim().lowercase()
                 if (nm.isNotEmpty() && series.add(nm))
@@ -339,6 +347,19 @@ object StalkerApi {
         for (i in rows.indices.reversed()) em.video(rows[i], ref.type, ref.id, ref.name)
         val cur = ref.copy(pages = maxOf(ref.pages, r.last), total = if (r.total > 0) r.total else ref.total)
         return Chunk(sb.toString(), cur, r.ok && !r.more, r.ok)
+    }
+
+    /**
+     * B-051: the first page of a category again (the provider's newest titles, oldest first like [firstPage]), so titles
+     * the provider added after the list was downloaded show up when the category is opened. One request.
+     */
+    fun headChunk(src: StalkerLogic.Source, ref: StalkerLogic.CatRef, check: () -> Unit): Chunk {
+        val sb = StringBuilder()
+        val em = Emitter(src) { sb.append(it).append('\n') }
+        val rows = ArrayList<JSONObject>()
+        val r = pageRange(src, ref.type, catExtra(ref.id), 1, 1, check) { rows.add(it) }
+        for (i in rows.indices.reversed()) em.video(rows[i], ref.type, ref.id, ref.name)
+        return Chunk(sb.toString(), ref.copy(total = if (r.total > 0) r.total else ref.total), !r.more, r.ok)
     }
 
     /** Category names per source and list type ("vod", "series"), for titles found by [searchVod] (kept for the session). */

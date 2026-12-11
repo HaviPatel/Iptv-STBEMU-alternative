@@ -399,3 +399,21 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Marker: `fun openRecent()` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps: press "Refresh lists" once after the update. Open Movies: each category row starts with the provider's newest movies (compare with the same category in the provider's own app or STBEmu). Open a category: the first titles match the row. Open the "Recently Added" tile on the home screen: the newest movies and series of all categories come first. Settings > Diagnostics > Log shows the "added date" line with a number above 0.
 - Status: not device tested.
+
+### B-051 Provider "added" date: date filters, "Added" text, newest page on open, Back
+
+- Expected: when the provider sends added dates, the Sort menu of a category or list also offers "Added today", "Added yesterday", "Added this week", "Added last week" and one "Added in <month>" entry per month that has titles (newest month first). A date filter shows only the titles the provider added in that window, newest first, and loads older pages of a Stalker category until the window is complete; a chip removes the filter. Title cards, the expanded card and the movie and series pages show "Added today", "Added yesterday" or "Added <date>" from the provider's own date; a title without a date shows no such text and no date filters appear when no title has one. Each time a Stalker category opens, its newest page is fetched again (at most once every 10 minutes per category) and new uploads join the front of the category. Back in a category list (Browse) leaves it at once; the Menu key goes to the filters. Back on the Categories page leaves from the list in one press. After the update a Stalker list without any dates is downloaded again once, by itself.
+- Marker: `object AddedDateLogic` in `app/src/main/java/com/ipvio/stream/AddedDateLogic.kt`
+- Marker: `fun headChunk(` in `app/src/main/java/com/ipvio/stream/StalkerApi.kt`
+- Marker: `BackHandler { onBack() }` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Test steps: wait about a minute after the update (the list downloads again once). Open a movie category, open Sort: the date entries and months are there; pick "Added this week": only this week's uploads show, newest first. Cards show "Added …". Press Back in the category: it closes in one press. On the Categories page Back goes home in one press. Check a title the provider uploaded today: it is first in its category and says "Added today".
+- Status: not device tested.
+
+### B-052 History on Movies and Series, kept after restarts; dock slides down on the Top Shelf
+
+- Expected: the Movies and Series pages (Apple look) start with a "History" row of the titles watched in that tab, newest first, with "See all". The history keeps its own copy of each watched title, so titles from category pages loaded on demand still show in History, Continue watching and My list after the app restarts. On the tvOS home, moving Up from the dock to the Top Shelf slides the dock and the rows below down out of the picture so they no longer cover the title and Play; Down brings them back.
+- Marker: `object HistoryItemsLogic` in `app/src/main/java/com/ipvio/stream/HistoryItemsLogic.kt`
+- Marker: `ApRow("hr$tab", "History", histK)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `label = "tvdock"` in `app/src/main/java/com/ipvio/stream/TvHome.kt`
+- Test steps: watch a movie and an episode of a series from deep in a big category, close the app fully and open it again. Movies and Series each show the title in "History" at the top. On the home screen focus Series in the dock and press Up: the dock slides away and the Play button is free; press Down: it comes back.
+- Status: not device tested.

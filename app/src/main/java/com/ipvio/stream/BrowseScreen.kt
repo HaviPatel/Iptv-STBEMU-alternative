@@ -70,6 +70,8 @@ class BrowseState(req0: BrowseReq) {
     /** Titles of the view; grows when a Stalker category is loaded further on opening ([StalkerMore]). */
     var req by mutableStateOf(req0)
     var sort by mutableIntStateOf(defaultSort(req.sort))
+    /** B-051: date entry of the "Sort" menu (Today, Yesterday, This week, Last week, a month), null = none. */
+    var added by mutableStateOf<String?>(null)
     var minRi by mutableIntStateOf(0)
     /** Year range: from/to, 0 = no limit ("Alle"). #27 UX: "Ab" and "Bis" pills; "2025 – 2025" = only 2025. */
     var yearFrom by mutableIntStateOf(0)
@@ -94,7 +96,9 @@ class BrowseState(req0: BrowseReq) {
     internal var lastLangs: Pair<List<Item>, List<String>>? = null
 }
 
-internal data class BrowseKey(val sort: Int, val minRi: Int, val year: String, val genre: String?, val country: String?, val ver: Int, val source: Int = -1, val lang: String? = null)
+internal data class BrowseKey(val sort: Int, val minRi: Int, val year: String, val genre: String?, val country: String?, val ver: Int, val source: Int = -1, val lang: String? = null,
+    /** B-051: date entry and the day it was computed on (a new day changes "Today") */
+    val added: String? = null, val day: Long = 0L)
 
 /** Choices for the filters (genres, countries, years) – from the titles of the list. */
 internal class Facets(val genres: List<String>, val countries: List<Pair<String, String>>, val years: List<String>)
@@ -345,7 +349,10 @@ private fun ofSource(items: List<Item>, k: Int): List<Item> {
 
 private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
     val minR = RATING_VALUES[k.minRi]
+    val now = AddedDates.now()
+    val fdw = AddedDates.firstDay()
     val f = ofSource(items, k.source).filter { i ->
+        (k.added == null || AddedDateLogic.matches(i.added, k.added, now, fdw)) &&
         val m = MetaRepo.cached(i)
         val r = m?.score() ?: 0.0
         r >= minR &&
@@ -354,7 +361,8 @@ private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
             (k.country == null || (m != null && m.countries.contains(k.country))) &&
             (k.lang == null || i.lang == k.lang)
     }
-    return when (k.sort) {
+    // B-051: a date entry always lists the newest added first
+    return when (if (k.added != null) 0 else k.sort) {
         0 -> RecentSortLogic.newestFirst(f) { it.added }   // #22: provider's added date, playlist order without dates
         1 -> f.sortedByCached(true) { MetaRepo.cached(it)?.votes ?: -1 }
         2 -> f.sortedByCached(true) { MetaRepo.cached(it)?.score() ?: -1.0 }
@@ -392,8 +400,9 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
     var inSidebar by remember { mutableStateOf(false) }
     var inFilters by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = inSidebar || inFilters) { onBack() }
-    BackHandler(enabled = !inFilters && !inSidebar) { runCatching { filterFocus.requestFocus() } }
+    // B-051: Back leaves the list at once (it used to move to the filters first, so it seemed to do nothing);
+    // the menu button still goes to the filters
+    BackHandler { onBack() }
 
     // Filter choices and result list are computed in the background ("All movies" can have 60,000 titles)
     val facets by produceState(state.lastFacets?.takeIf { it.first == ver }?.second, req, ver) {
@@ -420,7 +429,13 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
         state.lastLangs?.takeIf { it.first === items }?.let { value = it.second; return@produceState }
         value = withContext(Dispatchers.Default) { BrowseLangPrefs.available(items) }.also { state.lastLangs = items to it }
     }
-    val key = BrowseKey(state.sort, state.minRi, yearKey(state.yearFrom, state.yearTo), state.genre, state.country, ver, state.source, state.lang)
+    // B-051: date entries of the "Sort" menu, from the added dates of this list (none when the provider sends no dates)
+    val addedChoices by produceState(emptyList<String>(), req) {
+        value = withContext(Dispatchers.Default) { AddedDateLogic.choices(req.items.asSequence().map { it.added }.asIterable()) }
+    }
+    val today = AddedDateLogic.dayOf(AddedDates.now())
+    val key = BrowseKey(state.sort, state.minRi, yearKey(state.yearFrom, state.yearTo), state.genre, state.country, ver, state.source, state.lang,
+        state.added, if (state.added != null) today else 0L)
     val listOrNull by produceState(state.lastList?.takeIf { state.lastKey == key }, req, key) {
         value = withContext(Dispatchers.Default) { filterAndSort(req.items, key) }.also { state.lastKey = key; state.lastList = it }
     }
@@ -446,8 +461,17 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
         if (ready && list.isNotEmpty() && state.focused >= list.size - StalkerMore.AHEAD) StalkerMore.wantMore(state)
     }
 
+    // B-051: a date entry needs every title of that time: keep loading the category (Stalker) until its oldest loaded
+    // title is older than the start of that time or the category is complete
+    LaunchedEffect(state.added, req.items.size) {
+        val k = state.added ?: return@LaunchedEffect
+        val start = AddedDateLogic.range(k, AddedDates.now(), AddedDates.firstDay())?.first ?: return@LaunchedEffect
+        val oldest = req.items.asSequence().map { it.added }.filter { it > 0L }.minOrNull() ?: return@LaunchedEffect
+        if (oldest >= start) StalkerMore.wantMore(state)
+    }
+
     // T-079: a changed filter or sort starts the list at the first title again (the focus stays on the filters)
-    val filterSig = listOf(state.sort, state.minRi, state.yearFrom, state.yearTo, state.genre, state.country, state.source, state.lang)
+    val filterSig = listOf(state.sort, state.minRi, state.yearFrom, state.yearTo, state.genre, state.country, state.source, state.lang, state.added)
     var sigSeen by remember { mutableStateOf(filterSig) }
     LaunchedEffect(filterSig) {
         if (sigSeen == filterSig) return@LaunchedEffect
@@ -480,7 +504,8 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
         Column(Modifier.fillMaxSize().sidebarPad().padding(horizontal = 32.dp, vertical = DS.PageY)) {
             // T-079: chips for the active filters (OK removes one), "Zurücksetzen" removes all; only shown while a filter is on
             val chips = buildList<Triple<String, String, () -> Unit>> {
-                if (state.sort != req.sort) add(Triple("sort", SORTS[state.sort]) { state.sort = req.sort })
+                if (state.sort != req.sort && state.added == null) add(Triple("sort", SORTS[state.sort]) { state.sort = req.sort })
+                state.added?.let { a -> add(Triple("added", AddedDates.choiceLabel(a)) { state.added = null }) }
                 if (state.minRi != 0) add(Triple("rating", RATING_LABELS[state.minRi]) { state.minRi = 0 })
                 if (state.yearFrom != 0 || state.yearTo != 0) add(Triple("year", yearLabel(state.yearFrom, state.yearTo)) { state.yearFrom = 0; state.yearTo = 0 })
                 state.genre?.let { g -> add(Triple("genre", g) { state.genre = null }) }
@@ -507,7 +532,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                 Spacer(Modifier.weight(1f))
                 // Position and hint now sit discreetly in the header instead of above the titles
                 if (list.isNotEmpty()) {
-                    Text("Zurück = Filter", color = Muted, fontSize = 13.sp)
+                    Text("Menü = Filter", color = Muted, fontSize = 13.sp)
                     FocusCounter(state, list.size)
                 }
                 // Space for the genre display at the top right so it covers nothing
@@ -521,8 +546,14 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     item {
-                        DropdownTile("Sortierung", SORTS[state.sort], SORTS, state.sort,
-                            active = state.sort != req.sort, modifier = Modifier.focusRequester(filterFocus), icon = FIcon.Sort) { state.sort = it }
+                        // B-051: below the sort orders come the provider's added dates (Today, Yesterday, This week, Last week, months)
+                        val sortOpts = SORTS + addedChoices.map { AddedDates.choiceLabel(it) }
+                        val addedIdx = state.added?.let { a -> addedChoices.indexOf(a).takeIf { it >= 0 } }
+                        DropdownTile("Sortierung", state.added?.let { AddedDates.choiceLabel(it) } ?: SORTS[state.sort], sortOpts,
+                            addedIdx?.let { SORTS.size + it } ?: state.sort,
+                            active = state.sort != req.sort || state.added != null, modifier = Modifier.focusRequester(filterFocus), icon = FIcon.Sort) {
+                            if (it < SORTS.size) { state.sort = it; state.added = null } else { state.sort = 0; state.added = addedChoices[it - SORTS.size] }
+                        }
                     }
                     item {
                         DropdownTile("Rating", RATING_LABELS[state.minRi], RATING_LABELS, state.minRi, active = state.minRi != 0, icon = FIcon.Rating) { state.minRi = it }
@@ -572,7 +603,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     }
                     item {
                         FilterTile("Zurücksetzen", null, false, icon = FIcon.Reset) {
-                            state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.sort = defaultSort(req.sort)
+                            state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.added = null; state.sort = defaultSort(req.sort)
                         }
                     }
                     // View and grid: rarely needed, hence at the very end
@@ -611,7 +642,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     item(key = "reset-all") {
                         ActiveChip("Zurücksetzen", close = false) {
                             runCatching { filterFocus.requestFocus() }
-                            state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.sort = defaultSort(req.sort)
+                            state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.added = null; state.sort = defaultSort(req.sort)
                         }
                     }
                 }
@@ -622,7 +653,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                 if (ready && list.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(AIcon.Sliders, "Keine Treffer", "Mit diesen Filtern gibt es hier keine Titel.", action = "Filter zurücksetzen") {
                         runCatching { filterFocus.requestFocus() }
-                        state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.sort = defaultSort(req.sort)
+                        state.minRi = 0; state.yearFrom = 0; state.yearTo = 0; state.genre = null; state.country = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.added = null; state.sort = defaultSort(req.sort)
                     }
                 }
                 if (!ready) {

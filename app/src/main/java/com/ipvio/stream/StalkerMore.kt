@@ -40,15 +40,28 @@ object StalkerMore {
 
     /** Titles loaded on demand per category (oldest first), for the preview in the category list. */
     val added = mutableStateMapOf<String, List<Item>>()
+    /** B-051: titles the provider added after the list was downloaded, per category (oldest first; newer than the list). */
+    val newer = mutableStateMapOf<String, List<Item>>()
+    /** B-051: every category of the portal (key = playlist address), from [PlaylistStore.stalkerCatsFile]. */
+    private val allRefs = HashMap<String, List<StalkerLogic.CatRef>>()
+    /** B-051: when the newest page of a category was fetched again (key = playlist address + group). */
+    private val headAt = HashMap<String, Long>()
+    /** The newest page of a category is fetched again at most this often (keeps the requests to the portal low). */
+    private const val HEAD_EVERY_MS = 10 * 60_000L
 
     /** New list loaded: forget the stored state. */
-    fun reset() { synchronized(lock) { refs.clear(); failedAt.clear() }; Snapshot.withMutableSnapshot { added.clear() } }
+    fun reset() {
+        synchronized(lock) { refs.clear(); failedAt.clear(); allRefs.clear(); headAt.clear() }
+        Snapshot.withMutableSnapshot { added.clear(); newer.clear() }
+    }
 
-    /** Titles of a category including those loaded on demand (oldest first). */
+    /** Titles of a category including those loaded on demand (oldest first, the provider's newest last). */
     fun withAdded(group: String, loaded: List<Item>): List<Item> {
-        val more = added[group] ?: return loaded
+        val more = added[group]
+        val new = newer[group]
+        if (more == null && new == null) return loaded
         val have = loaded.mapTo(HashSet()) { it.id }
-        return more.filter { it.id !in have } + loaded
+        return more.orEmpty().filter { it.id !in have } + loaded + new.orEmpty().filter { it.id !in have }
     }
 
     /** Categories named [group] that fit a view showing [kinds] (movie and series areas can share a name). */
@@ -74,7 +87,7 @@ object StalkerMore {
             job?.cancel(); view = null
             val myGen = ++gen
             job = scope.launch {
-                try { next(ctx, group, kinds, null, myGen) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                try { head(ctx, group, kinds, null, myGen); next(ctx, group, kinds, null, myGen) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                     Log.w("StalkerMore", "prefetch failed: ${e.javaClass.simpleName}")
                 }
             }
@@ -98,11 +111,62 @@ object StalkerMore {
 
     @Volatile private var app: Context? = null
 
-    /** View [state] opened: fetch the next portion of its category right away. */
+    /** View [state] opened: fetch the newest page of its category again (B-051), then the next portion right away. */
     fun attach(c: Context, state: BrowseState) {
-        app = c.applicationContext
-        synchronized(lock) { job?.cancel(); job = null; view = state; gen++ }
+        val ctx = c.applicationContext
+        app = ctx
+        val group = groupOf(state.req)
+        synchronized(lock) {
+            job?.cancel(); job = null; view = state
+            val myGen = ++gen
+            if (group != null) {
+                val kinds = state.req.items.mapTo(HashSet()) { it.kind }
+                job = scope.launch {
+                    try { head(ctx, group, kinds, state, myGen) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                        Log.w("StalkerMore", "newest page failed: ${e.javaClass.simpleName}")
+                    }
+                    synchronized(lock) { if (myGen == gen) job = null }
+                    if (myGen == gen) wantMore(state)
+                }
+                return
+            }
+        }
         wantMore(state)
+    }
+
+    private fun allRefsOf(c: Context, u: String): List<StalkerLogic.CatRef> = synchronized(lock) {
+        allRefs.getOrPut(u) { StalkerLogic.decodeCats(runCatching { PlaylistStore.stalkerCatsFile(c, u).takeIf { it.exists() }?.readText() }.getOrNull()) }
+    }
+
+    /**
+     * B-051: fetch the first page of the category again (one request per category, at most every [HEAD_EVERY_MS]):
+     * the provider's newest titles. Titles that are not in the list yet are added after the loaded ones (they are the newest).
+     */
+    private suspend fun head(c: Context, group: String, kinds: Set<Kind>, state: BrowseState?, myGen: Int) {
+        val u = PlaylistStore.shownUrl ?: return
+        val src = StalkerLogic.parse(u) ?: return
+        val hk = u + "\t" + group
+        val now = System.currentTimeMillis()
+        val cats = synchronized(lock) {
+            if (now - (headAt[hk] ?: 0L) < HEAD_EVERY_MS) return
+            headAt[hk] = now
+            StalkerLogic.catsFor(allRefsOf(c, u), group, Kind.MOVIE in kinds, Kind.SERIES in kinds)
+        }
+        val ctx = coroutineContext
+        fun live() = ctx.isActive && myGen == gen
+        for (ref in cats) {
+            val ch = StalkerApi.headChunk(src, ref) { if (!live()) throw CancellationException("left") }
+            if (!live()) return
+            if (!ch.ok || ch.m3u.isBlank()) continue
+            val fresh = PlaylistStore.appendItems(c, u, M3uParser.parse("#EXTM3U\n" + ch.m3u), atEnd = true)
+            if (fresh.isEmpty()) continue
+            val sameGroup = fresh.filter { it.group == group }
+            val mine = sameGroup.filter { it.kind in kinds }
+            Snapshot.withMutableSnapshot {
+                newer[group] = (newer[group] ?: emptyList()) + sameGroup
+                if (state != null && mine.isNotEmpty()) state.req = state.req.copy(items = state.req.items + mine)
+            }
+        }
     }
 
     /** View left: cancel the running request. */

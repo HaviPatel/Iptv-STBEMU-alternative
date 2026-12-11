@@ -123,8 +123,10 @@ fun CategoriesScreen(
     val firstFocus = ContentFocus.req
     var inPills by remember { mutableStateOf(false) }
     var inSidebar by remember { mutableStateOf(false) }
-    BackHandler(enabled = !inPills) { runCatching { pillFocus.requestFocus() } }
-    BackHandler(enabled = inPills) { onBack() }
+    // B-051: in the Apple look Back leaves the page from the category list at once (it used to stop at the filter pill first);
+    // from the titles it still goes to the category list first
+    BackHandler(enabled = !inPills && !apple) { runCatching { pillFocus.requestFocus() } }
+    BackHandler(enabled = inPills || apple) { onBack() }
     // #96: an open folder ("FR ›") — back leaves the folder first
     var folder by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = folder != null) { folder = null }
@@ -262,7 +264,8 @@ private fun ListMode(
     val previewState = remember(cur?.first) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     // Stalker portal: titles of the category loaded on demand belong to it (see [StalkerMore])
     val more = cur?.let { StalkerMore.added[it.first] }
-    val prev = remember(cur?.first, cur?.second, more) {
+    val newer = cur?.let { StalkerMore.newer[it.first] }   // B-051: the provider's newest titles fetched on selecting
+    val prev = remember(cur?.first, cur?.second, more, newer) {
         val c = cur
         // T-076: the same film from several entries (e.g. German and English title) is shown once
         val unique = { l: List<Item> -> TopRatedLogic.collapse(l, { it.tmdb }, { MetaRepo.cached(it)?.tmdbId ?: 0 }, { it.kind == Kind.SERIES }) }
@@ -471,7 +474,10 @@ private fun ApGridCard(item: Item, modifier: Modifier, onClick: () -> Unit) {
             TvShine(f)
         }
         Text(raw = true, text = item.title, color = if (f) Color.White else Color(0xD9FFFFFF), fontSize = axs(19), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        (m?.year?.take(4) ?: item.year?.toString())?.let { Text(raw = true, text = it, color = Color(0x99FFFFFF), fontSize = axs(16), maxLines = 1) }
+        // B-051: release year and when the provider added it ("2008 · Added Dec 10"), each only when known
+        listOfNotNull(m?.year?.take(4) ?: item.year?.toString(), AddedDates.text(item)).takeIf { it.isNotEmpty() }?.let {
+            Text(raw = true, text = it.joinToString(" · "), color = Color(0x99FFFFFF), fontSize = axs(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

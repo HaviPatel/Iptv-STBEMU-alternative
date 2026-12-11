@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
@@ -450,25 +451,50 @@ object QualityStore {
 
 object History {
     val ids = mutableStateListOf<String>()
+    /** B-052: copies of the watched titles (see [HistoryItemsLogic]); used when a title is not in the loaded list. */
+    val items = mutableStateMapOf<String, Item>()
     private fun prefs(c: Context) = Profiles.sp(c, "ipvio_hist")
+    private fun itemPrefs(c: Context) = Profiles.sp(c, "ipvio_histitems")
 
     fun init(c: Context) {
         if (ids.isNotEmpty()) return
         ids.addAll((prefs(c).getString("ids", "") ?: "").split("\n").filter { it.isNotBlank() })
+        if (items.isEmpty()) runCatching {
+            HistoryItemsLogic.decode(itemPrefs(c).getString("items", null)).forEach { items[it.id] = it }
+        }
     }
 
-    fun add(c: Context, id: String) {
+    fun add(c: Context, id: String, item: Item? = null) {
         if (PrivateCats.isPrivateId(id)) return   // private categories are never recorded (T-028)
         ids.remove(id)
         ids.add(0, id)
         while (ids.size > 80) ids.removeAt(ids.lastIndex)
         prefs(c).edit().putString("ids", ids.joinToString("\n")).apply()
+        val stored = item != null && item.id == id && item.kind != Kind.LIVE
+        if (stored) items[id] = item!!
+        // Zapping live channels writes nothing here unless a copy fell out of the history
+        if (stored || (items.isNotEmpty() && items.size > ids.size) || items.keys.any { it !in ids }) saveItems(c)
+    }
+
+    /** The title for [id] from the copies, or null. */
+    fun item(id: String): Item? = items[id]
+
+    private fun saveItems(c: Context) {
+        val keep = HistoryItemsLogic.keep(items, ids.toList())
+        if (keep.size != items.size) { val k = keep.map { it.id }.toHashSet(); items.keys.retainAll(k) }
+        runCatching { itemPrefs(c).edit().putString("items", HistoryItemsLogic.encode(keep)).apply() }
+    }
+
+    fun clearItems(c: Context) {
+        items.clear()
+        runCatching { itemPrefs(c).edit().clear().apply() }
     }
 
     /** Removes a single title from "Recently watched". */
     fun remove(c: Context, id: String) {
         if (!ids.remove(id)) return
         prefs(c).edit().putString("ids", ids.joinToString("\n")).apply()
+        saveItems(c)
     }
 
     /** Reads the list again after the live sync (W-010b). Main thread. */
@@ -482,6 +508,7 @@ object History {
         init(c)
         if (!ids.removeAll { it in remove }) return
         prefs(c).edit().putString("ids", ids.joinToString("\n")).apply()
+        saveItems(c)
     }
 }
 

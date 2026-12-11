@@ -85,6 +85,9 @@ internal fun TvHome(
     val slide by animateFloatAsState(
         when { row <= 0 -> 0f; row == 1 -> -600f; else -> -860f }, tween(320), label = "tvslide"
     )
+    // B-052: on the Top Shelf (row -1) the dock and the rows below slide down out of the picture, so they never cover
+    // the title and the Play button; Down brings them back
+    val drop by animateFloatAsState(if (row == -1) 520f else 0f, tween(320), label = "tvdock")
     LaunchedEffect(Unit) {
         if (LastFocus.pending != null) return@LaunchedEffect
         repeat(12) { delay(80); if (runCatching { firstTile.requestFocus() }.isSuccess) return@LaunchedEffect }
@@ -114,14 +117,16 @@ internal fun TvHome(
                 }
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ax(220)).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x8C04060B)))))
             }
-            // The glass dock behind the first row
-            Box(
-                Modifier.offset(x = ax(64), y = ax(600)).width(ax(1792)).height(ax(296)).clip(RoundedCornerShape(ax(44)))
-                    .background(Color(0x17FFFFFF)).border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(ax(44)))
-            ) { Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color(0x66FFFFFF))) }
-            TvTileRow(dock, ax(636), 0, firstTile, focusedKey, onFocus = { t, i -> focusedKey = t.key; row = 0; dockSel = i })
-            moreRows.forEachIndexed { r, tiles ->
-                TvTileRow(tiles, ax(940 + r * 260), r + 1, null, focusedKey, onFocus = { t, _ -> focusedKey = t.key; row = r + 1 })
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = ax(drop.toInt()).toPx(); alpha = 1f - drop / 520f * 0.85f }) {
+                // The glass dock behind the first row
+                Box(
+                    Modifier.offset(x = ax(64), y = ax(600)).width(ax(1792)).height(ax(296)).clip(RoundedCornerShape(ax(44)))
+                        .background(Color(0x17FFFFFF)).border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(ax(44)))
+                ) { Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color(0x66FFFFFF))) }
+                TvTileRow(dock, ax(636), 0, firstTile, focusedKey, onFocus = { t, i -> focusedKey = t.key; row = 0; dockSel = i })
+                moreRows.forEachIndexed { r, tiles ->
+                    TvTileRow(tiles, ax(940 + r * 260), r + 1, null, focusedKey, onFocus = { t, _ -> focusedKey = t.key; row = r + 1 })
+                }
             }
         }
     }
