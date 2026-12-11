@@ -105,4 +105,12 @@ class HandoffLogicTest {
         assertFalse(HandoffLogic.validAgent("Dalvik/2.1.0\r\nX-Evil: 1"))
         assertFalse(HandoffLogic.validAgent("x".repeat(241)))
     }
+
+    @Test fun androidSeventeenNeedsTheLocalNetworkPermissionToReachTheOtherDevice() {
+        assertTrue(HandoffLogic.needsLocalNetwork(37, granted = false))
+        assertTrue(HandoffLogic.needsLocalNetwork(38, granted = false))
+        assertFalse(HandoffLogic.needsLocalNetwork(37, granted = true))
+        assertFalse(HandoffLogic.needsLocalNetwork(36, granted = false))
+        assertFalse(HandoffLogic.needsLocalNetwork(30, granted = false))
+    }
 }

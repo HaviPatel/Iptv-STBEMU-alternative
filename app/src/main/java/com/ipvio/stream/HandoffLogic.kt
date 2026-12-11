@@ -117,6 +117,13 @@ object HandoffLogic {
     }
 
     /** A browser name taken over from the TV: printable ASCII only, not too long (it goes into request headers). */
+    /** Android 17 (API 37) blocks home-network connections of apps that target it until "Nearby devices" is allowed. */
+    const val LOCAL_NETWORK_SDK = 37
+    const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
+    /** True when this device must ask for the local network permission before it can reach the other device. */
+    fun needsLocalNetwork(sdk: Int, granted: Boolean): Boolean = sdk >= LOCAL_NETWORK_SDK && !granted
+
     fun validAgent(ua: String): Boolean = ua.length in 8..240 && ua.all { it.code in 32..126 }
 
     // ------------------------------------------------------------------ home network

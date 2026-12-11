@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Detects when the network is back after a drop, so the stream reconnects immediately -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- T-091: Android 17 and later block connections to devices on the home Wi-Fi (the paired TV or phone) without this.
+         Runtime permission ("Nearby devices"); asked on the phone before pairing. Unknown and ignored on older Android. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Keeps CPU and Wi-Fi awake during playback -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />

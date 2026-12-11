@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Mom's phone: pairing failed with "Can't reach the TV" on phones with Android 17, which block connections to devices on the home Wi-Fi until "Nearby devices" is allowed. The phone now asks for it before pairing, and shows an "Allow Nearby devices" card if it is turned off later (B-053). Not device tested yet
 - Mom's phone (new): the app on an Android phone pairs with the TV by QR code (Settings > "Mom's phone") and takes turns with the TV's provider login. "Watch on phone" and "Watch on TV" stop the other device first, wait 3 seconds and continue the title at the same position. The device without the key shows a lock card and sends nothing to the provider; the phone copies the lists from the TV and plays only on the home Wi-Fi (B-053, B-054, B-055). Not device tested yet
 - Phone: landscape screens use the whole screen; the status and navigation bars come back with a swipe
 - Movies and Series (Stalker): the Sort menu also filters by when the provider added a title: "Added today", "Added yesterday", "Added this week", "Added last week" and each month. Cards and title pages show the provider's own "Added" date; titles without one show none. Each time a category opens, its newest page is checked again, so new uploads show at the front without a full refresh. Back leaves a category in one press. A Stalker list without dates downloads again once after the update (B-051). Not device tested yet

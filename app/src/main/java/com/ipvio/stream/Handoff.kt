@@ -621,11 +621,21 @@ object Handoff {
         return JSONObject().put("rn", o.optString("n")).put("d", enc).toString()
     }
 
+    /** Android 17+: without "Nearby devices" the app can't open connections to the other device (they just time out). */
+    fun localNetworkAllowed(c: Context): Boolean = !HandoffLogic.needsLocalNetwork(
+        Build.VERSION.SDK_INT,
+        Build.VERSION.SDK_INT < HandoffLogic.LOCAL_NETWORK_SDK ||
+            c.checkSelfPermission(HandoffLogic.LOCAL_NETWORK_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    )
+
+    const val LOCAL_NETWORK_TEXT = "Allow \"Nearby devices\" for IPVIO Stream, so the phone can reach the TV on your Wi-Fi."
+
     /** Phone: pairing from the QR code's link. Runs on a background thread; returns "" on success or a text for the screen. */
     fun pairWith(c: Context, link: String): String {
         if (!this::app.isInitialized) init(c)
         val l = HandoffLogic.parseLink(link) ?: return "This pairing code is not valid. Show a new code on the TV."
         if (role == TV) return "This device is already the TV of a pair."
+        if (!localNetworkAllowed(app)) return LOCAL_NETWORK_TEXT
         val print = currentPrint() ?: return "Connect the phone to your home Wi-Fi first."
         if (server == null) { val s = HandoffServer(HandoffNet.SERVICE_PHONE); if (s.start(app)) server = s }
         val myPort = server?.port ?: return "The phone could not open its connection. Restart the app and try again."

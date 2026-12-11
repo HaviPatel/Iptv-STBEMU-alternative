@@ -424,7 +424,9 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Marker: `5 -> ApMomPhone { toast = it }` in `app/src/main/java/com/ipvio/stream/AppleSettings.kt`
 - Marker: `android:host="pair"` in `app/src/main/AndroidManifest.xml`
 - Marker: `fun pairWith(c: Context, link: String): String` in `app/src/main/java/com/ipvio/stream/Handoff.kt`
-- Test steps: on the TV open Settings > Mom's phone > Pair Mom's phone. Scan with the S25 camera, tap the link, tap "Open IPVIO Stream". The phone shows "Pairing with the TV…", then restarts and shows "Playing on the TV". The TV's settings show the phone's model. With guest Wi-Fi on the phone, pairing says it can't reach the TV and names isolation.
+- Marker: `android.permission.ACCESS_LOCAL_NETWORK` in `app/src/main/AndroidManifest.xml`
+- Marker: `Handoff.isPhone && !Handoff.localNetworkAllowed(ctx) -> NearbyCard()` in `app/src/main/java/com/ipvio/stream/HandoffUi.kt`
+- Test steps: on the TV open Settings > Mom's phone > Pair Mom's phone. Scan with the S25 camera, tap the link, tap "Open IPVIO Stream". The phone shows "Pairing with the TV…", then restarts and shows "Playing on the TV". The TV's settings show the phone's model. With guest Wi-Fi on the phone, pairing says it can't reach the TV and names isolation. On Android 17 the phone first asks to allow "Nearby devices"; if that is denied, pairing explains why and "Try again" opens the app settings. Turning "Nearby devices" off later shows "Allow Nearby devices" on the paired phone.
 - Status: not device tested.
 
 ### B-054 One device at a time: Watch on phone / Watch on TV

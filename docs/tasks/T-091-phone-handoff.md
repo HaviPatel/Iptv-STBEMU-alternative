@@ -167,3 +167,11 @@ Checks: JVM `HandoffLogicTest` 9/9 (local Kotlin compiler, JUnit 4.13.2); `Hando
 `HandoffLogic.kt` compile against `android.jar` with stubs for the other app classes; Compose files only by CI.
 Behaviour register B-053 to B-055. Not device tested.
 
+### Fix after the first device try (1.5.3-havi.26)
+
+Pairing on the S25 Ultra failed with "Can't reach the TV" on the same Wi-Fi while the phone's browser could open the
+TV's pairing page. The app targets API 37; Android 17 blocks local network connections of such apps until
+`ACCESS_LOCAL_NETWORK` ("Nearby devices", runtime, NEARBY_DEVICES group) is granted, and blocked TCP connects time out.
+The phone now asks for it before pairing and shows "Allow Nearby devices" if it is turned off later. The Fire TV (Fire
+OS, older Android) is not affected.
+

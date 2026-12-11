@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +77,7 @@ fun HandoffHost() {
     when {
         link != null -> PairingCard(link)
         !Handoff.paired -> Unit
+        Handoff.isPhone && !Handoff.localNetworkAllowed(ctx) -> NearbyCard()
         !Handoff.holdsKey -> LockCard()
         Handoff.isPhone && !Handoff.wifiOk -> HandoffCard(
             title = "Connect to your home Wi-Fi",
@@ -116,8 +120,16 @@ private fun PairingCard(link: String) {
     var busy by remember(link) { mutableStateOf(true) }
     var message by remember(link) { mutableStateOf<String?>(null) }
     var round by remember(link) { mutableIntStateOf(0) }
+    var asked by remember(link) { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { round++ }
     LaunchedEffect(link, round) {
         busy = true; message = null
+        // Android 17+: the TV can only be reached once "Nearby devices" is allowed; ask once, then show why it failed
+        if (!Handoff.localNetworkAllowed(ctx)) {
+            if (!asked) { asked = true; runCatching { ask.launch(HandoffLogic.LOCAL_NETWORK_PERMISSION) }.onSuccess { return@LaunchedEffect } }
+            busy = false; message = Handoff.LOCAL_NETWORK_TEXT + " If no question appears, allow it in the app settings."
+            return@LaunchedEffect
+        }
         val r = withContext(Dispatchers.IO) { runCatching { Handoff.pairWith(ctx.applicationContext, link) }.getOrElse { "Pairing failed. Try again." } }
         if (r.isEmpty()) {
             HandoffUi.link = null
@@ -133,7 +145,35 @@ private fun PairingCard(link: String) {
         second = if (busy) null else "Cancel",
         onSecond = { HandoffUi.link = null }
     ) {
-        if (!busy) scope.launch { round++ }
+        if (busy) return@HandoffCard
+        if (!Handoff.localNetworkAllowed(ctx) && asked) openAppSettings(ctx)
+        scope.launch { round++ }
+    }
+}
+
+/** Phone: paired, but "Nearby devices" was turned off later; without it the phone can't reach the TV. */
+@Composable
+private fun NearbyCard() {
+    val ctx = LocalContext.current
+    var asked by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { HandoffUi.tick++ }
+    // Coming back from the app settings: close the card as soon as it is allowed
+    LaunchedEffect(Unit) { while (!Handoff.localNetworkAllowed(ctx)) delay(1_000); HandoffUi.tick++ }
+    HandoffCard(
+        title = "Allow Nearby devices",
+        text = "The phone needs \"Nearby devices\" to reach the TV on your home Wi-Fi.",
+        button = if (asked) "Open app settings" else "Allow",
+        busy = false, message = null
+    ) {
+        if (!asked) { asked = true; runCatching { ask.launch(HandoffLogic.LOCAL_NETWORK_PERMISSION) }.onFailure { openAppSettings(ctx) } }
+        else openAppSettings(ctx)
+    }
+}
+
+private fun openAppSettings(ctx: Context) {
+    runCatching {
+        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
