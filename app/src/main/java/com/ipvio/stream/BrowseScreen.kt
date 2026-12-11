@@ -352,10 +352,10 @@ private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
     val now = AddedDates.now()
     val fdw = AddedDates.firstDay()
     val f = ofSource(items, k.source).filter { i ->
-        (k.added == null || AddedDateLogic.matches(i.added, k.added, now, fdw)) &&
         val m = MetaRepo.cached(i)
         val r = m?.score() ?: 0.0
-        r >= minR &&
+        (k.added == null || AddedDateLogic.matches(i.added, k.added, now, fdw)) &&
+            r >= minR &&
             yearInRange(k.year, yearOf(i)) &&
             (k.genre == null || (m != null && Genres.categoriesOf(m).contains(k.genre))) &&
             (k.country == null || (m != null && m.countries.contains(k.country))) &&
